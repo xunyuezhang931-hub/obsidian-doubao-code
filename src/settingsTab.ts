@@ -71,6 +71,24 @@ export class DoubaoSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName("默认推理强度")
+      .setDesc("新对话默认使用的思考/推理强度（以所选模型实际支持的档位为准）。")
+      .addDropdown((dd) =>
+        dd
+          .addOption("", "跟随模型默认")
+          .addOption("low", "低")
+          .addOption("medium", "中")
+          .addOption("high", "高")
+          .addOption("xhigh", "超高")
+          .addOption("max", "最大")
+          .setValue(this.plugin.settings.defaultEffort)
+          .onChange(async (value) => {
+            this.plugin.settings.defaultEffort = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
       .setName("默认权限模式")
       .setDesc("豆包执行工具调用时的确认策略。")
       .addDropdown((dd) =>

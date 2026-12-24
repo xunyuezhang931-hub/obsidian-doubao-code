@@ -7,6 +7,8 @@ export interface DoubaoCodeSettings {
   lastSessionId: string;
   /** Preferred model id (empty = CLI default). */
   defaultModel: string;
+  /** Preferred reasoning effort (empty = model/CLI default). */
+  defaultEffort: string;
   /** Preferred ACP mode id (empty = default). */
   defaultMode: string;
   /** Extra args appended after `doubao acp serve`. */
@@ -18,9 +20,22 @@ export const DEFAULT_SETTINGS: DoubaoCodeSettings = {
   startupBehavior: "last",
   lastSessionId: "",
   defaultModel: "",
+  defaultEffort: "",
   defaultMode: "",
   extraArgs: "",
 };
+
+export const EFFORT_LABELS: Record<string, string> = {
+  low: "低",
+  medium: "中",
+  high: "高",
+  xhigh: "超高",
+  max: "最大",
+};
+
+export function effortLabel(id: string, fallback?: string): string {
+  return EFFORT_LABELS[id] ?? fallback ?? id;
+}
 
 export const MODE_LABELS: Record<string, string> = {
   default: "总是询问",

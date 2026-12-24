@@ -39,7 +39,7 @@
 
 ### 基本信息
 
-- 插件名：**Doubao Code**，插件 id：`doubao-code`，版本 `0.1.0`（以最新 Release 的 `manifest.json` 为准）。
+- 插件名：**Doubao Code**，插件 id：`doubao-code`，版本 `0.2.0`（以最新 Release 的 `manifest.json` 为准）。
 - 最低 Obsidian 版本：`1.5.0`；仅支持桌面版（`isDesktopOnly: true`）。
 - Release 资产固定为三个文件：`main.js`、`manifest.json`、`styles.css`。
 - 固定下载地址（始终指向最新 Release）：
@@ -107,7 +107,7 @@ ls -l main.js manifest.json styles.css
 ### 5. 验证
 
 - 让用户点左侧工具栏 ✨ 图标，或命令面板执行「打开豆包对话面板」。
-- 成功标志：右侧出现 Doubao Code 面板；顶部状态显示「就绪」；有输入框、模型下拉框和发送按钮。
+- 成功标志：右侧出现 Doubao Code 面板；顶部状态显示「就绪」；有输入框、模型下拉框（旁边可能带推理强度下拉框，取决于当前模型是否支持）和发送按钮。
 - 可以发一句「只回复两个字：你好」做快速验证（若遇到 CLI 2.41.1 的纯文本回合不返回结束标记，插件会在约 3.5 秒无输出后自动收尾，属正常现象）。
 - 如果提示「未找到 CLI」：检查 `which doubao` 并在插件设置里填写路径。
 - 如果无法连接：确认 `doubao --version`、`doubao auth status --verify` 正常，再重启 Obsidian。

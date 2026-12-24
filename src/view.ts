@@ -11,12 +11,14 @@ import {
 import { AcpClient } from "./acp";
 import { buildEnv, parseExtraArgs, resolveDoubaoPath } from "./cli";
 import type DoubaoCodePlugin from "./main";
-import { modeLabel } from "./settings";
+import { effortLabel, modeLabel } from "./settings";
 import {
   AppSession,
   AppTranscriptTurn,
+  deleteSession,
   exportAppSession,
   listAppSessions,
+  renameSession,
 } from "./apphistory";
 
 export const VIEW_TYPE_DOUBAO = "doubao-code-view";
@@ -194,6 +196,105 @@ class TranscriptModal extends Modal {
   }
 }
 
+class RenameSessionModal extends Modal {
+  private settled = false;
+  private inputEl!: HTMLInputElement;
+
+  constructor(
+    app: App,
+    private readonly initialTitle: string,
+    private readonly onSave: (title: string | null) => void
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.addClass("doubao-permission-modal");
+    contentEl.createEl("div", { cls: "doubao-permission-eyebrow", text: "重命名对话" });
+    contentEl.createEl("h3", { cls: "doubao-permission-title", text: "输入新的对话名称" });
+    this.inputEl = contentEl.createEl("input", {
+      cls: "doubao-modal-input",
+      attr: { type: "text", placeholder: "对话名称" },
+    });
+    this.inputEl.value = this.initialTitle || "";
+    const actions = contentEl.createDiv({ cls: "doubao-permission-actions" });
+    const cancel = actions.createEl("button", { text: "取消", cls: "doubao-btn-plain" });
+    cancel.onclick = () => this.finish(null);
+    const save = actions.createEl("button", { text: "保存", cls: "is-primary" });
+    save.onclick = () => this.finish(this.inputEl.value.trim() || null);
+    this.inputEl.addEventListener("keydown", (evt: KeyboardEvent) => {
+      if (evt.key === "Enter" && !evt.isComposing) {
+        evt.preventDefault();
+        this.finish(this.inputEl.value.trim() || null);
+      }
+    });
+    window.setTimeout(() => {
+      this.inputEl.focus();
+      this.inputEl.select();
+    }, 0);
+  }
+
+  private finish(title: string | null): void {
+    if (this.settled) return;
+    this.settled = true;
+    this.onSave(title);
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.settled) {
+      this.settled = true;
+      this.onSave(null);
+    }
+  }
+}
+
+class DeleteSessionModal extends Modal {
+  private settled = false;
+
+  constructor(
+    app: App,
+    private readonly sessionTitle: string,
+    private readonly onConfirm: (ok: boolean) => void
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.addClass("doubao-permission-modal");
+    contentEl.createEl("div", { cls: "doubao-permission-eyebrow", text: "删除对话" });
+    contentEl.createEl("h3", { cls: "doubao-permission-title", text: "确定删除这个对话？" });
+    const detail = contentEl.createDiv({ cls: "doubao-permission-detail" });
+    detail.setText(
+      `「${this.sessionTitle || "未命名对话"}」将被永久删除，聊天记录无法恢复。`
+    );
+    const actions = contentEl.createDiv({ cls: "doubao-permission-actions" });
+    const cancel = actions.createEl("button", { text: "取消", cls: "doubao-btn-plain" });
+    cancel.onclick = () => this.finish(false);
+    const del = actions.createEl("button", { text: "删除", cls: "is-danger-solid" });
+    del.onclick = () => this.finish(true);
+    window.setTimeout(() => del.focus(), 0);
+  }
+
+  private finish(ok: boolean): void {
+    if (this.settled) return;
+    this.settled = true;
+    this.onConfirm(ok);
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.settled) {
+      this.settled = true;
+      this.onConfirm(false);
+    }
+  }
+}
+
 export class DoubaoView extends ItemView {
   private client: AcpClient | null = null;
   private sessionId: string | null = null;
@@ -210,8 +311,10 @@ export class DoubaoView extends ItemView {
   private sendBtn!: HTMLButtonElement;
   private statusEl!: HTMLElement;
   private modelSelect!: HTMLSelectElement;
+  private effortSelect!: HTMLSelectElement;
   private modeSelect!: HTMLSelectElement;
   private modelWrap!: HTMLElement;
+  private effortWrap!: HTMLElement;
   private modeWrap!: HTMLElement;
   private drawerEl!: HTMLElement;
   private backdropEl!: HTMLElement;
@@ -297,7 +400,9 @@ export class DoubaoView extends ItemView {
     setIcon(menuBtn, "menu");
     menuBtn.onclick = () => void this.toggleDrawer();
 
-    topbar.createDiv({ cls: "doubao-title", text: "豆包" });
+    const brand = topbar.createDiv({ cls: "doubao-brand" });
+    brand.createSpan({ cls: "doubao-brand-logo", attr: { "aria-label": "豆包" } });
+    brand.createSpan({ cls: "doubao-title", text: "豆包" });
     topbar.createDiv({ cls: "doubao-topbar-spacer" });
 
     const newBtnTop = topbar.createEl("button", {
@@ -357,6 +462,16 @@ export class DoubaoView extends ItemView {
     this.modelSelect.disabled = true;
     this.modelSelect.onchange = () => void this.onModelChange();
 
+    this.effortWrap = controls.createDiv({ cls: "doubao-select-wrap is-hidden" });
+    const effortIcon = this.effortWrap.createSpan({ cls: "doubao-select-icon" });
+    setIcon(effortIcon, "sliders-horizontal");
+    this.effortSelect = this.effortWrap.createEl("select", {
+      cls: "doubao-select",
+      attr: { "aria-label": "推理强度", title: "推理强度" },
+    });
+    this.effortSelect.disabled = true;
+    this.effortSelect.onchange = () => void this.onEffortChange();
+
     this.modeWrap = controls.createDiv({ cls: "doubao-select-wrap" });
     const modeIcon = this.modeWrap.createSpan({ cls: "doubao-select-icon" });
     setIcon(modeIcon, "shield");
@@ -403,7 +518,7 @@ export class DoubaoView extends ItemView {
         args,
         cwd,
         env,
-        clientInfo: { name: "doubao-code-obsidian", version: "0.1.0" },
+        clientInfo: { name: "doubao-code-obsidian", version: this.plugin.manifest.version },
       },
       {
         onNotification: (method, params) => this.handleNotification(method, params),
@@ -495,6 +610,22 @@ export class DoubaoView extends ItemView {
         }
       }
     }
+    if (this.settings.defaultEffort) {
+      const effortOpt = this.findEffortOption();
+      const found = effortOpt?.options?.some((o: ModelOption) => o.value === this.settings.defaultEffort);
+      if (found && effortOpt.currentValue !== this.settings.defaultEffort) {
+        try {
+          const res = await client.setConfigOption(
+            sessionId,
+            effortOpt.id || "effort",
+            this.settings.defaultEffort
+          );
+          if (res?.configOptions) this.ingestConfigOptions(res.configOptions);
+        } catch (err) {
+          console.warn("[doubao-code] 应用默认推理强度失败", err);
+        }
+      }
+    }
   }
 
   private async loadSessionById(id: string): Promise<void> {
@@ -532,6 +663,34 @@ export class DoubaoView extends ItemView {
   private ingestConfigOptions(configOptions: any[]): void {
     this.configOptions = configOptions;
     this.renderModelSelect();
+    this.renderEffortSelect();
+  }
+
+  private findEffortOption(): any | undefined {
+    return this.configOptions.find(
+      (o) => o && (o.id === "effort" || o.category === "thought_level")
+    );
+  }
+
+  private renderEffortSelect(): void {
+    if (!this.effortSelect) return;
+    const effortOpt = this.findEffortOption();
+    this.effortSelect.empty();
+    if (!effortOpt || !Array.isArray(effortOpt.options) || !effortOpt.options.length) {
+      this.effortSelect.createEl("option", { text: "推理：默认", value: "" });
+      this.effortSelect.disabled = true;
+      this.effortWrap?.addClass("is-hidden");
+      return;
+    }
+    this.effortWrap?.removeClass("is-hidden");
+    this.effortSelect.disabled = false;
+    for (const opt of effortOpt.options as ModelOption[]) {
+      this.effortSelect.createEl("option", {
+        text: `推理：${effortLabel(opt.value, opt.name)}`,
+        value: opt.value,
+      });
+    }
+    this.effortSelect.value = effortOpt.currentValue ?? effortOpt.options[0]?.value ?? "";
   }
 
   private renderModelSelect(): void {
@@ -577,6 +736,22 @@ export class DoubaoView extends ItemView {
       this.setStatus(`就绪 · ${name}`);
     } catch (err) {
       new Notice(`切换模型失败：${errorMessage(err)}`);
+    }
+  }
+
+  private async onEffortChange(): Promise<void> {
+    if (!this.sessionId || !this.client) return;
+    const value = this.effortSelect.value;
+    if (!value) return;
+    try {
+      const res = await this.client.setConfigOption(this.sessionId, "effort", value);
+      if (Array.isArray(res?.configOptions)) this.ingestConfigOptions(res.configOptions);
+      this.settings.defaultEffort = value;
+      await this.plugin.saveSettings();
+      new Notice(`推理强度：${effortLabel(value)}`);
+    } catch (err) {
+      new Notice(`切换推理强度失败：${errorMessage(err)}`);
+      this.renderEffortSelect();
     }
   }
 
@@ -915,8 +1090,7 @@ export class DoubaoView extends ItemView {
         continue;
       }
       const row = this.messagesEl.createDiv({ cls: "doubao-row is-assistant" });
-      const avatar = row.createDiv({ cls: "doubao-avatar" });
-      setIcon(avatar, "sparkles");
+      const avatar = row.createDiv({ cls: "doubao-avatar", attr: { "aria-label": "豆包" } });
       const body = row.createDiv({ cls: "doubao-assistant-body" });
 
       if (msg.thoughts) {
@@ -984,8 +1158,7 @@ export class DoubaoView extends ItemView {
 
   private renderEmptyState(): void {
     const empty = this.messagesEl.createDiv({ cls: "doubao-empty" });
-    const logo = empty.createDiv({ cls: "doubao-empty-logo" });
-    setIcon(logo, "sparkles");
+    const logo = empty.createDiv({ cls: "doubao-empty-logo", attr: { "aria-label": "豆包" } });
     empty.createDiv({ cls: "doubao-empty-title", text: "今天想让豆包做点什么？" });
     empty.createDiv({
       cls: "doubao-empty-sub",
@@ -1063,10 +1236,32 @@ export class DoubaoView extends ItemView {
         return;
       }
       for (const s of sessions) {
-        const item = this.drawerBodyEl.createDiv({ cls: "doubao-history-item" });
+        const item = this.drawerBodyEl.createDiv({ cls: "doubao-history-item has-actions" });
         if (s.sessionId === this.sessionId) item.addClass("is-active");
         item.createDiv({ cls: "doubao-history-title", text: s.title || "未命名对话" });
         item.createDiv({ cls: "doubao-history-meta", text: fmtDate(s.updatedAt) });
+
+        const actions = item.createDiv({ cls: "doubao-history-actions" });
+        const renameBtn = actions.createEl("button", {
+          cls: "doubao-history-action",
+          attr: { "aria-label": "重命名", title: "重命名" },
+        });
+        setIcon(renameBtn, "pencil");
+        renameBtn.onclick = (evt: MouseEvent) => {
+          evt.stopPropagation();
+          this.promptRenameSession(s);
+        };
+
+        const delBtn = actions.createEl("button", {
+          cls: "doubao-history-action is-danger",
+          attr: { "aria-label": "删除", title: "删除" },
+        });
+        setIcon(delBtn, "trash-2");
+        delBtn.onclick = (evt: MouseEvent) => {
+          evt.stopPropagation();
+          this.promptDeleteSession(s);
+        };
+
         item.onclick = () => void this.switchToAcpSession(s.sessionId);
       }
       return;
@@ -1104,6 +1299,54 @@ export class DoubaoView extends ItemView {
     } catch (err) {
       new Notice(`载入对话失败：${errorMessage(err)}`);
       this.setStatus("就绪");
+    }
+  }
+
+  private promptRenameSession(s: AcpSessionInfo): void {
+    const modal = new RenameSessionModal(this.app, s.title || "", (title) => {
+      if (!title || title === s.title) return;
+      void this.doRenameSession(s, title);
+    });
+    modal.open();
+  }
+
+  private async doRenameSession(s: AcpSessionInfo, title: string): Promise<void> {
+    try {
+      const cli = resolveDoubaoPath(this.settings.cliPath);
+      await renameSession(cli, buildEnv(cli), s.sessionId, title, s);
+      s.title = title;
+      new Notice("已重命名对话");
+      await this.refreshDrawer();
+    } catch (err) {
+      new Notice(`重命名失败：${errorMessage(err)}`);
+    }
+  }
+
+  private promptDeleteSession(s: AcpSessionInfo): void {
+    if (s.sessionId === this.sessionId && this.busy) {
+      new Notice("请先停止当前任务");
+      return;
+    }
+    const modal = new DeleteSessionModal(this.app, s.title || "未命名对话", (ok) => {
+      if (ok) void this.doDeleteSession(s);
+    });
+    modal.open();
+  }
+
+  private async doDeleteSession(s: AcpSessionInfo): Promise<void> {
+    try {
+      const cli = resolveDoubaoPath(this.settings.cliPath);
+      await deleteSession(cli, buildEnv(cli), s.sessionId, s);
+      new Notice("已删除对话");
+      if (s.sessionId === this.sessionId) {
+        this.sessionId = null;
+        this.settings.lastSessionId = "";
+        await this.plugin.saveSettings();
+        await this.createNewSession();
+      }
+      await this.refreshDrawer();
+    } catch (err) {
+      new Notice(`删除失败：${errorMessage(err)}`);
     }
   }
 
