@@ -32,15 +32,18 @@ jobs:
           if gh release view "$V" >/dev/null 2>&1; then
             echo "Release $V already exists"
           else
-            NOTES="Obsidian Connector $V — third-party connector that links the Doubao CLI to Obsidian over ACP. See README and INSTALL.md for setup and changelog."
+            NOTES="Doubaodian $V — a third-party connector (Doubao + Obsidian) that links the Doubao CLI to Obsidian over ACP. See README and INSTALL.md for setup and changelog."
             if [ "$V" = "v0.2.0" ]; then
               NOTES=$'Doubao Code v0.2.0\n\n- 豆包莫比乌斯环 Logo：顶栏品牌、助手头像与空状态统一使用。\n- 模型栏新增推理强度下拉（按模型支持动态显示），设置里可配置默认推理强度。\n- 历史抽屉的 Obsidian 对话支持重命名和删除（带确认弹窗）。\n\n安装与已知限制见 README 和 INSTALL.md。'
             fi
             if [ "$V" = "v0.3.0" ]; then
               NOTES=$'Obsidian Connector v0.3.0\n\n- 更像浏览器一样的多对话标签页：上方标签栏可同时打开多个对话，点 + 新开，点 × 关闭，点标签即可切换；重开面板/重载后自动恢复标签页。\n- 每个标签页记住自己上次使用的 Obsidian 笔记：切换标签时自动把 Obsidian 切回对应笔记，回到哪个对话就看哪篇笔记；未发送的输入草稿也会按标签保留。\n- 界面与品牌措辞调整为第三方连接器：面板标题改名「Obsidian 连接器」，不再直接把「豆包」当产品名——描述性说明「连接豆包 CLI 与 Obsidian」，类似 Claudian 连接 Claude Code 与 Obsidian。插件 ID（doubao-code）和仓库名保持不变以兼容旧安装。\n\n升级方式：BRAT 更新，或从本 Release 重新下载 main.js、manifest.json、styles.css 覆盖旧文件后重启 Obsidian。'
             fi
+            if [ "$V" = "v0.3.1" ]; then
+              NOTES=$'Doubaodian v0.3.1\n\n- 修复「回复做到一半自动停止」：移除静默 3.5 秒就自动 session/cancel 的逻辑，改由 CLI 的 session/prompt 响应正常收尾；只在连续 10 分钟完全无更新且没有运行中工具/权限弹窗时才兜底取消。长思考（如 xhigh 推理强度静默 20 多秒）不会再被拦腰截断。\n- 正式改名 Doubaodian（Doubao + Obsidian，仿 Claudian 的合词命名）：面板标题、设置页、Ribbon 与命令同步更新；仓库名与插件 ID（doubao-code）保持不变以兼容旧安装与 BRAT 更新。\n\n升级方式：BRAT 更新，或从本 Release 重新下载 main.js、manifest.json、styles.css 覆盖旧文件后重启 Obsidian。'
+            fi
             gh release create "$V" main.js manifest.json styles.css \
               --target "$GITHUB_SHA" \
-              --title "Obsidian Connector $V" \
+              --title "Doubaodian $V" \
               --notes "$NOTES"
           fi
