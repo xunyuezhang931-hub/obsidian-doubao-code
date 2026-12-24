@@ -11,7 +11,7 @@
 - **权限模式**：总是询问 / 风险时询问 / 仅规划 / 全部允许，可随时切换；每次 `session/request_permission` 都有中文确认弹窗。
 - **历史抽屉**（左上角 ☰）：
   - **Obsidian 对话**：本插件创建/使用过的 ACP 会话，可 `session/load` 回放并继续聊。
-  - **豆包 App**：通过 `doubao --list --all --json` 读到的账号全部历史对话（实测 860 条），支持搜索，点开以只读形式查看全文（`doubao --export`）。
+  - **豆包 App**：通过 `doubao --list --all --json` 读到的账号全部历史对话（实测 872 条），支持搜索，点开以只读形式查看全文（`doubao --export`）。
 - **启动行为**（设置里可选）：打开面板时「继续上次对话」（默认）或「总是新开对话」。
 - **图片粘贴**：在输入框直接粘贴截图，保存到 `.doubao-code/attachments/` 并把路径发进对话（豆包可以用工具读图）。
 - **Obsidian 原生外观**：自动适配亮/暗主题，lucide 图标，8px 圆角，无花哨渐变。
@@ -30,20 +30,23 @@
 
 ## 安装
 
-### 手动（现在就能用）
+### 通过 BRAT（推荐）
 
-把 `main.js`、`manifest.json`、`styles.css` 放到：
+1. 在 Obsidian 社区插件里安装 **BRAT**。
+2. BRAT 里点 *Add Beta plugin*，填 `xunyuezhang931-hub/obsidian-doubao-code`。
+3. 在 Obsidian → 设置 → 第三方插件 中启用 **Doubao Code**。
+
+最新版：[v0.1.0 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.1.0)（BRAT 会自动读取 Release 里的 `main.js`、`manifest.json`、`styles.css`）。
+
+### 手动
+
+从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到：
 
 ```
 <你的 Vault>/.obsidian/plugins/doubao-code/
 ```
 
 然后在 Obsidian → 设置 → 第三方插件 中启用 **Doubao Code**。
-
-### 通过 BRAT（发布 Release 后）
-
-1. 安装社区插件 **BRAT**。
-2. BRAT 里点 *Add Beta plugin*，填 `xunyuezhang931-hub/obsidian-doubao-code`。
 
 ## 开发
 
@@ -53,13 +56,14 @@ npm run dev     # 监听构建
 npm run build   # 类型检查 + 生产构建
 ```
 
-构建产物是根目录的 `main.js`。
+构建产物是根目录的 `main.js`。推送到 `main` 后，GitHub Actions 会自动构建并创建对应版本的 Release（见 `.github/workflows/release.yml`）。
 
 ## 已知限制
 
 - 豆包 ACP 的 `promptCapabilities` 为空：不能把图片直接放进 prompt 消息里，但豆包可以通过读文件工具读取 vault 里的图片/PDF。本插件通过「粘贴 → 存盘 → 给路径」绕过这一点。
 - 豆包 App 里的**老对话**（数字 ID）不能用 ACP `session/load` 续聊（返回 `-32002 Resource not found`），所以历史抽屉里它们目前是只读查看；「带上下文新开对话」在路线图上。
 - CLI 的每个会话都会出现在豆包 App 的对话列表里（CLI 本身没有关闭这个的开关）。
+- 豆包 CLI `2.41.1` 的 ACP 纯文本回合有时不返回结束标记：插件会在 3.5 秒无新输出且没有待确认工具时自动发送 `session/cancel` 收尾（已生成的内容不受影响）。
 
 ## License
 
