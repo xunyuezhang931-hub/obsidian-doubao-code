@@ -32,8 +32,12 @@ jobs:
           if gh release view "$V" >/dev/null 2>&1; then
             echo "Release $V already exists"
           else
+            NOTES="Doubao Code $V — see README and INSTALL.md for setup and changelog."
+            if [ "$V" = "v0.2.0" ]; then
+              NOTES=$'Doubao Code v0.2.0\n\n- 豆包莫比乌斯环 Logo：顶栏品牌、助手头像与空状态统一使用。\n- 模型栏新增推理强度下拉（按模型支持动态显示），设置里可配置默认推理强度。\n- 历史抽屉的 Obsidian 对话支持重命名和删除（带确认弹窗）。\n\n安装与已知限制见 README 和 INSTALL.md。'
+            fi
             gh release create "$V" main.js manifest.json styles.css \
               --target "$GITHUB_SHA" \
               --title "Doubao Code $V" \
-              --notes "First beta release of Doubao Code — use the Doubao CLI inside Obsidian. See README for setup."
+              --notes "$NOTES"
           fi
