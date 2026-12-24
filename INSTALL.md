@@ -1,0 +1,142 @@
+# Doubao Code 安装指南（用户版）
+
+**Doubao Code** 是一个 Obsidian 插件：它把豆包 CLI 接进 Obsidian 侧栏，让豆包在你的 vault（笔记库）里读文件、改笔记、执行任务。界面和 Claudian 一样克制干净，配色是豆包蓝白。
+
+- 仓库：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code>
+- 最新版：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest>
+
+---
+
+## 你需要什么
+
+1. **桌面版 Obsidian**（1.5.0 及以上；开发与测试用的是 1.15.1）。不支持手机版。
+2. 一个 Obsidian **vault**（笔记库）。
+3. **豆包 CLI**，并且已经登录（只需登录一次）。
+4. 能访问 GitHub 下载 Release 文件。
+
+---
+
+## 第一步：安装并登录豆包 CLI
+
+在终端里执行：
+
+```bash
+npm install -g @bytedance/doubao-cli
+doubao --version
+doubao login
+```
+
+`doubao login` 会给出登录链接或二维码，按提示用豆包账号完成登录。登录后可以验证：
+
+```bash
+doubao auth status --verify
+```
+
+> 如果提示 `doubao: command not found`，通常是因为 npm 全局目录不在 PATH 里。插件会自动探测这些常见位置：`~/.npm-global/bin/doubao`、`/opt/homebrew/bin/doubao`、`/usr/local/bin/doubao`、`~/.local/bin/doubao`。也可以稍后在插件设置里手动填路径（终端里 `which doubao` 查看完整路径）。
+
+---
+
+## 第二步：安装插件（二选一）
+
+### 方式 A：BRAT（推荐，之后可自动更新）
+
+1. 打开 Obsidian → 设置 → 第三方插件 → 社区插件市场，搜索 **BRAT** 并安装、启用。
+2. 在 BRAT 的设置里点 **Add Beta plugin**（或命令面板执行 `BRAT: Add a beta plugin for testing`）。
+3. 填入仓库：`xunyuezhang931-hub/obsidian-doubao-code`，点 Add Plugin。
+4. 回到 Obsidian → 设置 → 第三方插件，启用 **Doubao Code**。
+
+BRAT 会自动从最新 Release 下载 `main.js`、`manifest.json`、`styles.css`；以后有新版 Release 时可以直接更新。
+
+### 方式 B：手动安装
+
+1. 打开 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest)，下载这三个文件：
+   - `main.js`
+   - `manifest.json`
+   - `styles.css`
+2. 在你的 vault 里找到或新建目录：
+
+   ```
+   <你的 Vault>/.obsidian/plugins/doubao-code/
+   ```
+
+   macOS 上 iCloud 同步的 vault 通常在：
+
+   ```
+   ~/Library/Mobile Documents/iCloud~md~obsidian/Documents/<Vault 名称>/
+   ```
+
+3. 把三个文件放进 `.obsidian/plugins/doubao-code/`，确保和该目录下的 `data.json`（如果已有）平级。
+4. 打开或重启 Obsidian → 设置 → 第三方插件（关闭安全模式/启用社区插件）→ 启用 **Doubao Code**。
+
+也可以直接在终端里下载（把 `VAULT` 换成你的 vault 路径）：
+
+```bash
+VAULT="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Obsidian Vault"
+mkdir -p "$VAULT/.obsidian/plugins/doubao-code"
+cd "$VAULT/.obsidian/plugins/doubao-code"
+curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest/download/main.js
+curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest/download/manifest.json
+curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest/download/styles.css
+```
+
+> 如果 GitHub 直连下载很慢或失败，用浏览器打开 Release 页面手动下载这三个文件，效果一样。
+
+---
+
+## 第三步：打开并使用
+
+1. 点击 Obsidian 左侧工具栏的 **✨（星形）图标**，或在命令面板（⌘P / Ctrl+P）里搜索并执行 **「打开豆包对话面板」**。
+2. 面板默认打开在右侧边栏。看到状态为「就绪」、输入框和发送按钮正常，就可以开始对话了。
+3. 常用入口：
+   - 左上角 **☰**：打开历史抽屉。
+     - **Obsidian 对话**：本插件创建过的 ACP 会话，点击即可回放并继续聊。
+     - **豆包 App**：读取你豆包账号的全部历史对话（只读、可搜索）。
+   - 顶部下拉框：切换模型（Auto、豆包 2.2 Turbo、DeepSeek、Kimi、Qwen、GLM 等，以账号实际可用为准）。
+   - 右侧下拉框：切换权限模式（总是询问 / 风险时询问 / 仅规划 / 全部允许）。
+   - 输入框：直接输入问题；粘贴截图会自动保存到 `.doubao-code/attachments/` 并把路径发给豆包。
+   - 豆包要改文件或跑命令时，会弹出中文确认框：「允许本次 / 拒绝 / 取消」。
+
+### 插件设置
+
+Obsidian → 设置 → 第三方插件 → Doubao Code：
+
+- **豆包 CLI 路径**：留空自动探测，也可以手动指定。
+- **打开面板时**：`继续上次对话`（默认）或 `新开一个对话`。
+- **默认模型**：留空使用账号默认模型。
+- **默认权限模式**：跟随 CLI 默认，或固定为某种模式。
+- **额外启动参数**：一般留空。
+
+---
+
+## 常见问题
+
+**提示「未找到 CLI」或一直连不上？**
+先在终端确认 `doubao --version` 能运行；把 `which doubao` 的路径填到插件设置的「豆包 CLI 路径」里，然后重载插件或重启 Obsidian。
+
+**提示未登录 / 认证失败？**
+在终端执行 `doubao login`，再运行 `doubao auth status --verify` 确认；完成后重试。
+
+**为什么发消息后偶尔过 3.5 秒才结束？**
+豆包 CLI 2.41.1 的 ACP 纯文本回合有时不返回结束标记。插件会在 3.5 秒无新输出且没有待确认工具时自动发送取消来收尾，已生成的内容不受影响。
+
+**图片为什么不能直接作为 prompt 发给模型？**
+豆包 ACP 的 `promptCapabilities` 不支持内联图片。插件会把粘贴的图片保存到 vault 的 `.doubao-code/attachments/`，再把文件路径发进对话，豆包可以用读文件工具读取。
+
+**为什么豆包 App 里会多出对话？**
+豆包 CLI 的每个会话都会出现在豆包 App 的对话列表里，CLI 目前没有关闭这个行为的开关。
+
+**豆包 App 里的老对话能接着聊吗？**
+不能。App 旧对话（数字 ID）不支持 ACP `session/load` 续聊；历史抽屉里它们只读可看。本插件创建的「Obsidian 对话」可以回放并继续聊。
+
+**想更新插件？**
+- 用 BRAT 安装：在 BRAT 里更新，或等它自动检测新 Release。
+- 手动安装：重新下载最新 Release 的三个文件覆盖旧文件，然后重启 Obsidian / 重载插件。
+
+**卸载：**
+在 Obsidian 设置里禁用并删除插件，或删除 `<Vault>/.obsidian/plugins/doubao-code/` 目录。如果不再需要豆包 CLI，可执行 `npm uninstall -g @bytedance/doubao-cli`。
+
+---
+
+## 许可证
+
+MIT。欢迎在仓库提 Issue 反馈问题。

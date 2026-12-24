@@ -4,6 +4,15 @@
 
 你的笔记库（vault）就是豆包的工作目录：它可以读笔记、改文件、跑命令，每次工具调用都会以卡片呈现，涉及权限时弹窗确认。
 
+## 安装
+
+- **用户安装指南（详细步骤 + 常见问题）**：[INSTALL.md](INSTALL.md)
+- **让 AI 帮你装**：把 [AI-INSTALL.md](AI-INSTALL.md) 里的「可复制提示词」整段发给能操作你电脑的 AI。
+- **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Doubao Code**。
+- **手动**：从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到 `<你的 Vault>/.obsidian/plugins/doubao-code/`，重启 Obsidian 并在第三方插件里启用。
+
+当前版本：[v0.1.0](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.1.0)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+
 ## 特性
 
 - **ACP 原生接入**：`doubao acp serve`，双向 JSON-RPC，流式输出（消息 + 思考过程 + 工具调用卡片）。
@@ -16,38 +25,6 @@
 - **图片粘贴**：在输入框直接粘贴截图，保存到 `.doubao-code/attachments/` 并把路径发进对话（豆包可以用工具读图）。
 - **Obsidian 原生外观**：自动适配亮/暗主题，lucide 图标，8px 圆角，无花哨渐变。
 
-## 前置条件
-
-1. macOS / Windows / Linux 桌面版 Obsidian（`isDesktopOnly: true`）。
-2. 安装豆包 CLI 并登录（只需一次）：
-
-   ```bash
-   npm install -g @bytedance/doubao-cli
-   doubao login
-   ```
-
-3. 确认 `doubao --version` 能运行（本插件在 `2.41.1` 上开发）。
-
-## 安装
-
-### 通过 BRAT（推荐）
-
-1. 在 Obsidian 社区插件里安装 **BRAT**。
-2. BRAT 里点 *Add Beta plugin*，填 `xunyuezhang931-hub/obsidian-doubao-code`。
-3. 在 Obsidian → 设置 → 第三方插件 中启用 **Doubao Code**。
-
-最新版：[v0.1.0 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.1.0)（BRAT 会自动读取 Release 里的 `main.js`、`manifest.json`、`styles.css`）。
-
-### 手动
-
-从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到：
-
-```
-<你的 Vault>/.obsidian/plugins/doubao-code/
-```
-
-然后在 Obsidian → 设置 → 第三方插件 中启用 **Doubao Code**。
-
 ## 开发
 
 ```bash
@@ -56,7 +33,7 @@ npm run dev     # 监听构建
 npm run build   # 类型检查 + 生产构建
 ```
 
-构建产物是根目录的 `main.js`。推送到 `main` 后，GitHub Actions 会自动构建并创建对应版本的 Release（见 `.github/workflows/release.yml`）。
+构建产物是根目录的 `main.js`。推送到 `main` 后，GitHub Actions 会自动构建；如果 `manifest.json` 里的版本号对应的 Release 还不存在，会创建 `vX.Y.Z` Release 并上传 `main.js`、`manifest.json`、`styles.css`（见 `.github/workflows/release.yml`）。
 
 ## 已知限制
 
