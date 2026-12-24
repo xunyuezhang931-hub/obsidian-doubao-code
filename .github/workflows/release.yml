@@ -42,6 +42,9 @@ jobs:
             if [ "$V" = "v0.3.1" ]; then
               NOTES=$'Doubaodian v0.3.1\n\n- 修复「回复做到一半自动停止」：移除静默 3.5 秒就自动 session/cancel 的逻辑，改由 CLI 的 session/prompt 响应正常收尾；只在连续 10 分钟完全无更新且没有运行中工具/权限弹窗时才兜底取消。长思考（如 xhigh 推理强度静默 20 多秒）不会再被拦腰截断。\n- 正式改名 Doubaodian（Doubao + Obsidian，仿 Claudian 的合词命名）：面板标题、设置页、Ribbon 与命令同步更新；仓库名与插件 ID（doubao-code）保持不变以兼容旧安装与 BRAT 更新。\n\n升级方式：BRAT 更新，或从本 Release 重新下载 main.js、manifest.json、styles.css 覆盖旧文件后重启 Obsidian。'
             fi
+            if [ "$V" = "v0.4.0" ]; then
+              NOTES=$'Doubaodian v0.4.0\n\n- 多标签并行：每个对话标签独立维护会话与忙碌状态，一个标签在思考/跑工具时，可以切到其他标签继续提问或新建对话；后台标签完成后弹出提示，标签上的蓝点表示仍在回复中。\n- 划词浮动工具条：在笔记里用鼠标选中一段文字后弹出 Doubaodian 专属工具条，可「引用 / 解释 / 出题」；点引用后输入框上方出现带来源笔记的引用卡片，可继续补充再发送，也可点「解释 / 出题 / 总结」一键发送。\n- 引用卡片按标签保存，发送或点 × 后自动清空。\n\n升级方式：BRAT 更新，或从本 Release 重新下载 main.js、manifest.json、styles.css 覆盖旧文件后重启 Obsidian。'
+            fi
             gh release create "$V" main.js manifest.json styles.css \
               --target "$GITHUB_SHA" \
               --title "Doubaodian $V" \
