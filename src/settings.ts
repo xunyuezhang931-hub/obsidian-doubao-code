@@ -1,0 +1,34 @@
+export interface DoubaoCodeSettings {
+  /** Path to the Doubao CLI. Empty = auto detect. */
+  cliPath: string;
+  /** What to do when the panel opens: resume last session or start a new one. */
+  startupBehavior: "last" | "new";
+  /** Last ACP session id used in this vault (auto-managed). */
+  lastSessionId: string;
+  /** Preferred model id (empty = CLI default). */
+  defaultModel: string;
+  /** Preferred ACP mode id (empty = default). */
+  defaultMode: string;
+  /** Extra args appended after `doubao acp serve`. */
+  extraArgs: string;
+}
+
+export const DEFAULT_SETTINGS: DoubaoCodeSettings = {
+  cliPath: "",
+  startupBehavior: "last",
+  lastSessionId: "",
+  defaultModel: "",
+  defaultMode: "",
+  extraArgs: "",
+};
+
+export const MODE_LABELS: Record<string, string> = {
+  default: "总是询问",
+  auto: "风险时询问",
+  plan: "仅规划",
+  bypass_permissions: "全部允许",
+};
+
+export function modeLabel(id: string, fallback?: string): string {
+  return MODE_LABELS[id] ?? fallback ?? id;
+}

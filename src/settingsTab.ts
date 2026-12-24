@@ -1,0 +1,103 @@
+import { App, PluginSettingTab, Setting } from "obsidian";
+import type DoubaoCodePlugin from "./main";
+import { resolveDoubaoPath } from "./cli";
+import * as fs from "fs";
+
+export class DoubaoSettingTab extends PluginSettingTab {
+  constructor(app: App, private readonly plugin: DoubaoCodePlugin) {
+    super(app, plugin);
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.addClass("doubao-settings");
+
+    containerEl.createEl("h2", { text: "Doubao Code 设置" });
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "Doubao Code 通过 ACP 协议调用本机的豆包 CLI。使用前请在终端执行一次 `doubao login`。",
+    });
+
+    new Setting(containerEl)
+      .setName("豆包 CLI 路径")
+      .setDesc("留空则自动探测（~/.npm-global/bin/doubao、/opt/homebrew/bin/doubao、/usr/local/bin/doubao）。")
+      .addText((text) =>
+        text
+          .setPlaceholder("自动探测")
+          .setValue(this.plugin.settings.cliPath)
+          .onChange(async (value) => {
+            this.plugin.settings.cliPath = value.trim();
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
+
+    const resolved = resolveDoubaoPath(this.plugin.settings.cliPath);
+    let exists = false;
+    try {
+      exists = fs.existsSync(resolved);
+    } catch {
+      exists = false;
+    }
+    const status = containerEl.createDiv({ cls: "doubao-settings-status" });
+    status.setText(`${exists ? "✓ 已找到 CLI" : "✗ 未找到 CLI"}：${resolved}`);
+
+    new Setting(containerEl)
+      .setName("打开面板时")
+      .setDesc("每次打开豆包面板时，默认继续上一次的对话，还是直接新开一个对话。")
+      .addDropdown((dd) =>
+        dd
+          .addOption("last", "继续上次对话")
+          .addOption("new", "新开一个对话")
+          .setValue(this.plugin.settings.startupBehavior)
+          .onChange(async (value) => {
+            this.plugin.settings.startupBehavior = value === "new" ? "new" : "last";
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("默认模型")
+      .setDesc("留空使用账号默认模型。可用值以豆包 CLI `model list` 为准。")
+      .addText((text) =>
+        text
+          .setPlaceholder("留空 = 默认")
+          .setValue(this.plugin.settings.defaultModel)
+          .onChange(async (value) => {
+            this.plugin.settings.defaultModel = value.trim();
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("默认权限模式")
+      .setDesc("豆包执行工具调用时的确认策略。")
+      .addDropdown((dd) =>
+        dd
+          .addOption("", "跟随 CLI 默认")
+          .addOption("default", "总是询问")
+          .addOption("auto", "风险时询问")
+          .addOption("plan", "仅规划")
+          .addOption("bypass_permissions", "全部允许（谨慎）")
+          .setValue(this.plugin.settings.defaultMode)
+          .onChange(async (value) => {
+            this.plugin.settings.defaultMode = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("额外启动参数")
+      .setDesc("追加在 `doubao acp serve` 之后，一般留空。")
+      .addText((text) =>
+        text
+          .setPlaceholder("例如：--model xxx")
+          .setValue(this.plugin.settings.extraArgs)
+          .onChange(async (value) => {
+            this.plugin.settings.extraArgs = value;
+            await this.plugin.saveSettings();
+          })
+      );
+  }
+}
