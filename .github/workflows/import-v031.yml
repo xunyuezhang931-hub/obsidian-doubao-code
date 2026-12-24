@@ -1,0 +1,27 @@
+name: Import v0.3.1 source
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-v031.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack source zip
+        run: |
+          curl -fL --retry 3 -o /tmp/src.zip "https://aka.doubaocdn.com/s/lIVn57hMrU"
+          unzip -o /tmp/src.zip -d .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import Doubaodian v0.3.1 source and build" || echo "nothing to commit"
+          git push
