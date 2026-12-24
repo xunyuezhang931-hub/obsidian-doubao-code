@@ -1,0 +1,27 @@
+{
+  "name": "obsidian-doubao-code",
+  "version": "0.1.0",
+  "description": "Obsidian plugin that embeds the Doubao CLI as an AI collaborator over ACP. Your vault becomes Doubao's working directory.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "doubao",
+    "acp",
+    "agent"
+  ],
+  "author": "xunyuezhang931-hub",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "builtin-modules": "^5.5.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "^7.1.2"
+  }
+}
