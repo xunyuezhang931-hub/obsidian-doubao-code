@@ -1,9 +1,9 @@
 {
   "id": "doubao-code",
-  "name": "Doubao Code",
-  "version": "0.2.0",
+  "name": "Obsidian Connector",
+  "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "Embeds the Doubao CLI as an AI collaborator in your vault, over the Agent Client Protocol (ACP). Your vault becomes Doubao's working directory.",
+  "description": "A third-party connector that links the Doubao CLI to Obsidian over ACP. Your vault becomes the AI working directory.",
   "author": "xunyuezhang931-hub",
   "authorUrl": "https://github.com/xunyuezhang931-hub",
   "isDesktopOnly": true

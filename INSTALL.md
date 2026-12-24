@@ -1,6 +1,8 @@
-# Doubao Code 安装指南（用户版）
+# Obsidian Connector 安装指南（用户版）
 
-**Doubao Code** 是一个 Obsidian 插件：它把豆包 CLI 接进 Obsidian 侧栏，让豆包在你的 vault（笔记库）里读文件、改笔记、执行任务。界面和 Claudian 一样克制干净，配色是豆包蓝白。
+**Obsidian Connector（Obsidian 连接器）** 是一个 Obsidian 插件：它把豆包 CLI 接进 Obsidian 侧栏，让 AI 在你的 vault（笔记库）里读文件、改笔记、执行任务。界面和 Claudian 一样克制干净，配色是豆包蓝白。
+
+> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装而保留；在 Obsidian 第三方插件列表和设置里显示的名字是 **Obsidian Connector**。
 
 - 仓库：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code>
 - 最新版：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest>
@@ -43,7 +45,7 @@ doubao auth status --verify
 1. 打开 Obsidian → 设置 → 第三方插件 → 社区插件市场，搜索 **BRAT** 并安装、启用。
 2. 在 BRAT 的设置里点 **Add Beta plugin**（或命令面板执行 `BRAT: Add a beta plugin for testing`）。
 3. 填入仓库：`xunyuezhang931-hub/obsidian-doubao-code`，点 Add Plugin。
-4. 回到 Obsidian → 设置 → 第三方插件，启用 **Doubao Code**。
+4. 回到 Obsidian → 设置 → 第三方插件，启用 **Obsidian Connector**。
 
 BRAT 会自动从最新 Release 下载 `main.js`、`manifest.json`、`styles.css`；以后有新版 Release 时可以直接更新。
 
@@ -66,7 +68,7 @@ BRAT 会自动从最新 Release 下载 `main.js`、`manifest.json`、`styles.css
    ```
 
 3. 把三个文件放进 `.obsidian/plugins/doubao-code/`，确保和该目录下的 `data.json`（如果已有）平级。
-4. 打开或重启 Obsidian → 设置 → 第三方插件（关闭安全模式/启用社区插件）→ 启用 **Doubao Code**。
+4. 打开或重启 Obsidian → 设置 → 第三方插件（关闭安全模式/启用社区插件）→ 启用 **Obsidian Connector**。
 
 也可以直接在终端里下载（把 `VAULT` 换成你的 vault 路径）：
 
@@ -85,24 +87,29 @@ curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/la
 
 ## 第三步：打开并使用
 
-1. 点击 Obsidian 左侧工具栏的 **✨（星形）图标**，或在命令面板（⌘P / Ctrl+P）里搜索并执行 **「打开豆包对话面板」**。
-2. 面板默认打开在右侧边栏。看到状态为「就绪」、输入框和发送按钮正常，就可以开始对话了。
+1. 点击 Obsidian 左侧工具栏的 **✨（星形）图标**，或在命令面板（⌘P / Ctrl+P）里搜索并执行 **「打开 Obsidian 连接器面板」**。
+2. 面板默认打开在右侧边栏。看到标题「Obsidian 连接器」、状态为「就绪」、输入框和发送按钮正常，就可以开始对话了。
 3. 常用入口：
+   - **对话标签栏**（标题栏下方）：像浏览器标签页一样管理多个对话。
+     - 点 `+`（或右上角的新建图标）：新开一个对话标签页；如果当前标签还是空白对话，则只是聚焦输入框，不会重复新建。
+     - 点某个标签：切换到那个对话，同时把 Obsidian 切回它上次使用的笔记。
+     - 点标签上的 `×`（或鼠标中键）：关闭该标签页；关闭当前标签会自动切到相邻标签，全关完会自动新开一个。关闭标签不会删除对话，之后可在历史抽屉里重新打开。
+     - 每个标签会记住自己的 Obsidian 笔记和未发送的草稿；重开面板或重载插件后标签页自动恢复。
    - 左上角 **☰**：打开历史抽屉。
-     - **Obsidian 对话**：本插件创建过的 ACP 会话，点击即可回放并继续聊；鼠标悬停会出现铅笔（重命名）和垃圾桶（删除）按钮，删除前会弹窗确认。
-     - **豆包 App**：读取你豆包账号的全部历史对话（只读、可搜索）。
+     - **Obsidian 对话**：本插件创建过的 ACP 会话，点击即可在新标签页打开（已在标签页中打开的直接切过去），可回放并继续聊；鼠标悬停会出现铅笔（重命名）和垃圾桶（删除）按钮，删除前会弹窗确认。
+     - **App 历史**：读取你豆包账号的全部历史对话（只读、可搜索）。
    - 顶部下拉框：切换模型（Auto、豆包 2.2 Turbo、DeepSeek、Kimi、Qwen、GLM 等，以账号实际可用为准）。
    - 模型旁边的下拉框：选择当前模型支持的**推理强度**（如低 / 中 / 高 / 超高 / 最大）；不支持的模型会自动隐藏这一栏。
    - 右侧下拉框：切换权限模式（总是询问 / 风险时询问 / 仅规划 / 全部允许）。
-   - 输入框：直接输入问题；粘贴截图会自动保存到 `.doubao-code/attachments/` 并把路径发给豆包。
-   - 豆包要改文件或跑命令时，会弹出中文确认框：「允许本次 / 拒绝 / 取消」。
+   - 输入框：直接输入问题；粘贴截图会自动保存到 `.doubao-code/attachments/` 并把路径发给 AI。
+   - AI 要改文件或跑命令时，会弹出中文确认框：「允许本次 / 拒绝 / 取消」。
 
 ### 插件设置
 
-Obsidian → 设置 → 第三方插件 → Doubao Code：
+Obsidian → 设置 → 第三方插件 → Obsidian Connector：
 
 - **豆包 CLI 路径**：留空自动探测，也可以手动指定。
-- **打开面板时**：`继续上次对话`（默认）或 `新开一个对话`。
+- **打开面板时**：`恢复上次的标签页`（默认）或 `额外新开一个对话`。已打开的标签页及其关联笔记总会保留。
 - **默认模型**：留空使用账号默认模型。
 - **默认推理强度**：跟随模型默认，或固定为低 / 中 / 高 / 超高 / 最大（新对话生效，部分模型支持的档位较少）。
 - **默认权限模式**：跟随 CLI 默认，或固定为某种模式。
@@ -118,11 +125,17 @@ Obsidian → 设置 → 第三方插件 → Doubao Code：
 **提示未登录 / 认证失败？**
 在终端执行 `doubao login`，再运行 `doubao auth status --verify` 确认；完成后重试。
 
+**切换标签时笔记为什么会自己切走？**
+这是多标签页的联动功能：每个对话标签会记住自己上次使用的笔记，切回该标签时 Obsidian 会自动切到那篇笔记。如果想换这个标签对应的笔记，直接在 Obsidian 里打开另一篇笔记即可，记录会更新。
+
+**标签页和草稿关了面板还会保留吗？**
+会。已打开的标签页、每个标签关联的笔记路径和未发送的草稿会保存在插件的 `data.json` 里；重开面板、重载插件或重启 Obsidian 后自动恢复。
+
 **为什么发消息后偶尔过 3.5 秒才结束？**
 豆包 CLI 2.41.1 的 ACP 纯文本回合有时不返回结束标记。插件会在 3.5 秒无新输出且没有待确认工具时自动发送取消来收尾，已生成的内容不受影响。
 
 **图片为什么不能直接作为 prompt 发给模型？**
-豆包 ACP 的 `promptCapabilities` 不支持内联图片。插件会把粘贴的图片保存到 vault 的 `.doubao-code/attachments/`，再把文件路径发进对话，豆包可以用读文件工具读取。
+豆包 ACP 的 `promptCapabilities` 不支持内联图片。插件会把粘贴的图片保存到 vault 的 `.doubao-code/attachments/`，再把文件路径发进对话，AI 可以用读文件工具读取。
 
 **为什么豆包 App 里会多出对话？**
 豆包 CLI 的每个会话都会出现在豆包 App 的对话列表里，CLI 目前没有关闭这个行为的开关。
@@ -134,7 +147,7 @@ Obsidian → 设置 → 第三方插件 → Doubao Code：
 豆包 CLI 的 ACP 接口目前没有把模型的上下文窗口长度暴露给插件，所以只能显示模型和支持的推理强度，无法显示或设置上下文上限。
 
 **为什么没有置顶和项目分组？**
-豆包 CLI 不提供这类能力，需要插件额外维护本地分组数据；v0.2.0 暂未包含，已在后续更新计划中。
+豆包 CLI 不提供这类能力，需要插件额外维护本地分组数据；目前暂未包含，已在后续更新计划中。
 
 **想更新插件？**
 - 用 BRAT 安装：在 BRAT 里更新，或等它自动检测新 Release。

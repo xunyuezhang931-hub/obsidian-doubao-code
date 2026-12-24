@@ -11,13 +11,13 @@ export default class DoubaoCodePlugin extends Plugin {
 
     this.registerView(VIEW_TYPE_DOUBAO, (leaf: WorkspaceLeaf) => new DoubaoView(leaf, this));
 
-    this.addRibbonIcon("sparkles", "打开豆包", () => {
+    this.addRibbonIcon("sparkles", "打开 Obsidian 连接器", () => {
       void this.activateView();
     });
 
     this.addCommand({
       id: "open-doubao-code",
-      name: "打开豆包对话面板",
+      name: "打开 Obsidian 连接器面板",
       callback: () => {
         void this.activateView();
       },

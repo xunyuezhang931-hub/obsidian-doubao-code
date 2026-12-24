@@ -106,6 +106,159 @@ button.doubao-icon-btn svg {
   height: 16px;
 }
 
+/* ------------------------------------------------------ conversation tabs */
+
+.doubao-tab-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 4px 8px 0;
+  min-height: 33px;
+  border-bottom: 1px solid var(--db-border);
+  background: var(--db-surface-2);
+  flex: 0 0 auto;
+}
+
+.doubao-tabs-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.doubao-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+
+.doubao-conv-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 70px;
+  max-width: 150px;
+  height: 28px;
+  padding: 0 5px 0 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.doubao-conv-tab:hover {
+  background: var(--db-hover);
+  color: var(--text-normal);
+}
+
+.doubao-conv-tab.is-active {
+  background: var(--background-primary);
+  border-color: var(--db-border);
+  color: var(--db-blue);
+  font-weight: 600;
+}
+
+.doubao-conv-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--db-blue);
+  border-radius: 2px 2px 0 0;
+}
+
+.doubao-conv-tab-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.doubao-conv-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--db-text-faint);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.doubao-conv-tab:hover .doubao-conv-tab-close,
+.doubao-conv-tab.is-active .doubao-conv-tab-close {
+  opacity: 1;
+}
+
+button.doubao-conv-tab-close:hover {
+  background: var(--db-blue-soft) !important;
+  color: var(--db-blue);
+}
+
+.doubao-conv-tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+button.doubao-tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 3px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.doubao-tab-add:hover {
+  background: var(--db-hover) !important;
+  color: var(--db-blue);
+}
+
+.doubao-tab-add svg {
+  width: 15px;
+  height: 15px;
+}
+
+.doubao-history-item.is-in-tab .doubao-history-title {
+  font-weight: 500;
+}
+
+.doubao-history-item.is-in-tab::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--db-blue-line);
+}
+
 /* -------------------------------------------------------------- messages */
 
 .doubao-messages {

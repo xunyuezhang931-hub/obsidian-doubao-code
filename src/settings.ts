@@ -1,3 +1,12 @@
+export interface PersistedConversationTab {
+  sessionId: string;
+  title: string;
+  /** Last Obsidian file that was active while this conversation was in use. */
+  lastFilePath: string;
+  /** Unsent draft text for this tab. */
+  draft: string;
+}
+
 export interface DoubaoCodeSettings {
   /** Path to the Doubao CLI. Empty = auto detect. */
   cliPath: string;
@@ -5,6 +14,10 @@ export interface DoubaoCodeSettings {
   startupBehavior: "last" | "new";
   /** Last ACP session id used in this vault (auto-managed). */
   lastSessionId: string;
+  /** Open conversation tabs (auto-managed). */
+  openTabs: PersistedConversationTab[];
+  /** Active conversation tab id (auto-managed). */
+  activeTabId: string;
   /** Preferred model id (empty = CLI default). */
   defaultModel: string;
   /** Preferred reasoning effort (empty = model/CLI default). */
@@ -19,6 +32,8 @@ export const DEFAULT_SETTINGS: DoubaoCodeSettings = {
   cliPath: "",
   startupBehavior: "last",
   lastSessionId: "",
+  openTabs: [],
+  activeTabId: "",
   defaultModel: "",
   defaultEffort: "",
   defaultMode: "",

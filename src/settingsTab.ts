@@ -13,10 +13,10 @@ export class DoubaoSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("doubao-settings");
 
-    containerEl.createEl("h2", { text: "Doubao Code 设置" });
+    containerEl.createEl("h2", { text: "Obsidian 连接器设置" });
     containerEl.createEl("p", {
       cls: "setting-item-description",
-      text: "Doubao Code 通过 ACP 协议调用本机的豆包 CLI。使用前请在终端执行一次 `doubao login`。",
+      text: "第三方连接器：通过 ACP 协议把本机的豆包 CLI 接入 Obsidian。使用前请在终端执行一次 `doubao login`。",
     });
 
     new Setting(containerEl)
@@ -45,11 +45,11 @@ export class DoubaoSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("打开面板时")
-      .setDesc("每次打开豆包面板时，默认继续上一次的对话，还是直接新开一个对话。")
+      .setDesc("默认恢复上次打开的对话标签页；也可以每次额外新开一个对话标签页（已打开的标签页会保留）。")
       .addDropdown((dd) =>
         dd
-          .addOption("last", "继续上次对话")
-          .addOption("new", "新开一个对话")
+          .addOption("last", "恢复上次的标签页")
+          .addOption("new", "额外新开一个对话")
           .setValue(this.plugin.settings.startupBehavior)
           .onChange(async (value) => {
             this.plugin.settings.startupBehavior = value === "new" ? "new" : "last";
@@ -90,7 +90,7 @@ export class DoubaoSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("默认权限模式")
-      .setDesc("豆包执行工具调用时的确认策略。")
+      .setDesc("AI 执行工具调用时的确认策略。")
       .addDropdown((dd) =>
         dd
           .addOption("", "跟随 CLI 默认")

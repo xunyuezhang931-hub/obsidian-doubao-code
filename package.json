@@ -1,7 +1,7 @@
 {
   "name": "obsidian-doubao-code",
-  "version": "0.2.0",
-  "description": "Obsidian plugin that embeds the Doubao CLI as an AI collaborator over ACP. Your vault becomes Doubao's working directory.",
+  "version": "0.3.0",
+  "description": "Obsidian plugin that connects the Doubao CLI to Obsidian over ACP. A third-party connector — your vault becomes the AI working directory.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

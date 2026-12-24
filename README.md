@@ -1,17 +1,25 @@
-# Doubao Code for Obsidian
+# Obsidian Connector
 
-把 **豆包 CLI** 接进 Obsidian 的侧栏 AI 助手——像 [Claudian](https://github.com/YishenTu/claudian) 一样克制、干净，但底层用的是豆包（通过 ACP 协议），配色是豆包蓝白（`#1664FF`）。
+把 **豆包 CLI** 接进 Obsidian 侧栏的第三方连接器——就像 [Claudian](https://github.com/YishenTu/claudian) 把 Claude Code 和 Obsidian 连接起来一样，它把豆包 CLI 和 Obsidian 连接起来。界面克制、干净，配色取自豆包蓝白（`#1664FF`）。
 
-你的笔记库（vault）就是豆包的工作目录：它可以读笔记、改文件、跑命令，每次工具调用都会以卡片呈现，涉及权限时弹窗确认。
+你的笔记库（vault）就是 AI 的工作目录：它可以读笔记、改文件、跑命令，每次工具调用都会以卡片呈现，涉及权限时弹窗确认。
+
+> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装与 BRAT 自动更新而保留；界面上显示的名称是 **Obsidian Connector / Obsidian 连接器**。
 
 ## 安装
 
 - **用户安装指南（详细步骤 + 常见问题）**：[INSTALL.md](INSTALL.md)
 - **让 AI 帮你装**：把 [AI-INSTALL.md](AI-INSTALL.md) 里的「可复制提示词」整段发给能操作你电脑的 AI。
-- **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Doubao Code**。
+- **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Obsidian Connector**。
 - **手动**：从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到 `<你的 Vault>/.obsidian/plugins/doubao-code/`，重启 Obsidian 并在第三方插件里启用。
 
-当前版本：[v0.2.0](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.2.0)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+当前版本：[v0.3.0](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.3.0)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+
+### v0.3.0 更新
+
+- **多对话标签页（浏览器式）**：面板顶部新增对话标签栏，可以像浏览器标签页一样同时打开多个对话——点 `+` 新开标签，点标签切换，点 `×`（或鼠标中键）关闭；重开面板、切回侧栏或重载插件后自动恢复之前打开的标签页。
+- **每个标签记住自己的 Obsidian 笔记**：每个对话标签会记住自己上次使用的笔记文件；切换标签时 Obsidian 自动切换到对应的笔记，回到哪个对话就看哪篇笔记。未发送的输入草稿也按标签分别保留。
+- **第三方连接器措辞**：面板标题、设置页标题、命令与 Ribbon 名称改为「Obsidian 连接器 / Obsidian Connector」，不再把「豆包」当独立产品名使用，而是描述性地说明它「把豆包 CLI 与 Obsidian 连接起来」（参见下方「命名与致谢」）。
 
 ### v0.2.0 更新
 
@@ -21,14 +29,16 @@
 
 ## 特性
 
+- **多对话标签页**：顶部标签栏同时管理多个对话；历史抽屉里点击某个对话，会在新标签页打开（已打开则直接切过去）。
+- **标签与笔记联动**：切换标签自动切回该对话上次使用的 Obsidian 笔记；编辑笔记时 `file-open` 事件会实时更新当前标签的关联文件。
 - **ACP 原生接入**：`doubao acp serve`，双向 JSON-RPC，流式输出（消息 + 思考过程 + 工具调用卡片）。
 - **模型与推理强度**：动态读取豆包 ACP 会话的 `configOptions`，在下拉框里切换模型（Auto / 豆包 2.2 Turbo / DeepSeek / Kimi / Qwen / GLM … 以账号实际可用为准）和该模型支持的推理强度档位；设置里可设默认模型、默认推理强度。
 - **权限模式**：总是询问 / 风险时询问 / 仅规划 / 全部允许，可随时切换；每次 `session/request_permission` 都有中文确认弹窗。
 - **历史抽屉**（左上角 ☰）：
-  - **Obsidian 对话**：本插件创建/使用过的 ACP 会话，可 `session/load` 回放并继续聊，也可重命名或删除。
-  - **豆包 App**：通过 `doubao --list --all --json` 读到的账号全部历史对话（实测 872 条），支持搜索，点开以只读形式查看全文（`doubao --export`）。
-- **启动行为**（设置里可选）：打开面板时「继续上次对话」（默认）或「总是新开对话」。
-- **图片粘贴**：在输入框直接粘贴截图，保存到 `.doubao-code/attachments/` 并把路径发进对话（豆包可以用工具读图）。
+  - **Obsidian 对话**：本插件创建/使用过的 ACP 会话，可 `session/load` 回放并继续聊（在新标签页打开），也可重命名或删除；已在标签页中打开的对话会在左侧显示标记。
+  - **App 历史**：通过 `doubao --list --all --json` 读到的账号全部历史对话，支持搜索，点开以只读形式查看全文（`doubao --export`）。
+- **启动行为**（设置里可选）：打开面板时「恢复上次的标签页」（默认）或「恢复标签页并额外新开一个对话」。
+- **图片粘贴**：在输入框直接粘贴截图，保存到 `.doubao-code/attachments/` 并把路径发进对话（AI 可以用工具读图）。
 - **Obsidian 原生外观**：自动适配亮/暗主题，lucide 图标，8px 圆角，无花哨渐变。
 
 ## 开发
@@ -43,17 +53,17 @@ npm run build   # 类型检查 + 生产构建
 
 ## 已知限制
 
-- 豆包 ACP 的 `promptCapabilities` 为空：不能把图片直接放进 prompt 消息里，但豆包可以通过读文件工具读取 vault 里的图片/PDF。本插件通过「粘贴 → 存盘 → 给路径」绕过这一点。
+- 豆包 ACP 的 `promptCapabilities` 为空：不能把图片直接放进 prompt 消息里，但 AI 可以通过读文件工具读取 vault 里的图片/PDF。本插件通过「粘贴 → 存盘 → 给路径」绕过这一点。
 - 豆包 App 里的**老对话**（数字 ID）不能用 ACP `session/load` 续聊（返回 `-32002 Resource not found`），所以历史抽屉里它们目前是只读查看；「带上下文新开对话」在路线图上。
 - CLI 的每个会话都会出现在豆包 App 的对话列表里（CLI 本身没有关闭这个的开关）。
 - 豆包 CLI `2.41.1` 的 ACP 纯文本回合有时不返回结束标记：插件会在 3.5 秒无新输出且没有待确认工具时自动发送 `session/cancel` 收尾（已生成的内容不受影响）。
 - 豆包 CLI 的 ACP `configOptions` 没有暴露模型的上下文窗口长度，所以模型栏只能显示模型与推理强度，无法显示/设置上下文上限。
 - 历史抽屉暂未实现本地置顶与项目分组（CLI 不提供对应能力，需要插件自己维护本地数据）。
 
-## 致谢与声明
+## 命名与致谢
 
-- 本项目的界面风格与侧栏交互灵感来自 [Claudian](https://github.com/YishenTu/claudian)（作者 Yishen Tu）以及 Anthropic 的 Claude Code；Doubao Code 是独立的第三方实现，与 Claude、Claudian 项目没有隶属或官方关联。
-- Doubao（豆包）是字节跳动的产品；本插件是社区作品，不代表豆包官方。
+- 本项目的界面风格与侧栏交互灵感来自 [Claudian](https://github.com/YishenTu/claudian)（作者 Yishen Tu）以及 Anthropic 的 Claude Code；Obsidian Connector 是独立的第三方实现，与 Claude、Claudian 项目没有隶属或官方关联。
+- 插件界面上使用通用名称「Obsidian 连接器 / Obsidian Connector」；「豆包 / Doubao」只在描述所连接的 CLI（`doubao` 命令、豆包 CLI 路径等）时做描述性使用，表示本插件连接的是这个 CLI，不代表字节跳动或豆包官方。插件内的莫比乌斯环图标取自公开图标库 lobe-icons，相关权利归原权利人所有。仓库名与插件 ID 为兼容升级而保留。
 - 本项目不包含 Claude Code 的源代码或 Claude/Anthropic 的商标素材；如相关项目有单独许可条款，请以其仓库说明为准。
 
 ## License

@@ -6,12 +6,14 @@ import {
   Modal,
   Notice,
   setIcon,
+  TFile,
   WorkspaceLeaf,
 } from "obsidian";
 import { AcpClient } from "./acp";
 import { buildEnv, parseExtraArgs, resolveDoubaoPath } from "./cli";
 import type DoubaoCodePlugin from "./main";
 import { effortLabel, modeLabel } from "./settings";
+import type { PersistedConversationTab } from "./settings";
 import {
   AppSession,
   AppTranscriptTurn,
@@ -47,6 +49,15 @@ interface AcpSessionInfo {
   title?: string;
   updatedAt?: string;
   cwd?: string;
+}
+
+interface ConversationTab extends PersistedConversationTab {
+  messages: UiMessage[];
+  configOptions: any[];
+  modeOptions: ModeOption[];
+  currentModeId: string;
+  /** Whether messages/config have been loaded from ACP in this runtime. */
+  loaded: boolean;
 }
 
 interface ModelOption {
@@ -125,7 +136,7 @@ class PermissionModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.addClass("doubao-permission-modal");
-    contentEl.createEl("div", { cls: "doubao-permission-eyebrow", text: "豆包请求权限" });
+    contentEl.createEl("div", { cls: "doubao-permission-eyebrow", text: "AI 请求权限" });
     contentEl.createEl("h3", { cls: "doubao-permission-title", text: this.toolTitle || "工具调用" });
     if (this.detail) {
       const pre = contentEl.createEl("pre", { cls: "doubao-permission-detail" });
@@ -174,7 +185,7 @@ class TranscriptModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.addClass("doubao-transcript-modal");
-    contentEl.createEl("div", { cls: "doubao-transcript-eyebrow", text: "豆包 App 历史对话 · 只读" });
+    contentEl.createEl("div", { cls: "doubao-transcript-eyebrow", text: "App 历史对话 · 只读" });
     contentEl.createEl("h3", { cls: "doubao-transcript-title", text: this.session.title || "未命名对话" });
     contentEl.createEl("div", {
       cls: "doubao-transcript-meta",
@@ -306,6 +317,7 @@ export class DoubaoView extends ItemView {
   private closing = false;
 
   private rootEl!: HTMLElement;
+  private tabsListEl!: HTMLElement;
   private messagesEl!: HTMLElement;
   private textareaEl!: HTMLTextAreaElement;
   private sendBtn!: HTMLButtonElement;
@@ -328,6 +340,10 @@ export class DoubaoView extends ItemView {
   private acpSessions: AcpSessionInfo[] = [];
   private appSessionsCache: AppSession[] | null = null;
 
+  /** Browser-like open conversation tabs. The active one mirrors sessionId/messages below. */
+  private tabs: ConversationTab[] = [];
+  private tabPersistTimer: number | null = null;
+
   private configOptions: any[] = [];
   private modeOptions: ModeOption[] = [];
   private currentModeId = "";
@@ -335,6 +351,7 @@ export class DoubaoView extends ItemView {
   private renderScheduled = false;
   private idleTimer: number | null = null;
   private permissionOpen = false;
+  private fileOpenRef: any = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: DoubaoCodePlugin) {
     super(leaf);
@@ -345,7 +362,7 @@ export class DoubaoView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "豆包";
+    return "Obsidian 连接器";
   }
 
   getIcon(): string {
@@ -366,6 +383,7 @@ export class DoubaoView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.closing = false;
+    this.tabs = [];
     this.messages = [];
     this.sessionId = null;
     this.currentAssistant = null;
@@ -374,13 +392,32 @@ export class DoubaoView extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("doubao-code-view");
     this.buildUI();
+    this.renderTabs();
     this.renderNow();
+    if (this.fileOpenRef) this.app.workspace.offref(this.fileOpenRef);
+    this.fileOpenRef = this.app.workspace.on("file-open", (file: TFile | null) => {
+      if (!file || !file.path) return;
+      const tab = this.currentTab();
+      if (!tab) return;
+      if (tab.lastFilePath !== file.path) {
+        tab.lastFilePath = file.path;
+        this.schedulePersistTabs();
+      }
+    });
     void this.initSession();
   }
 
   async onClose(): Promise<void> {
     this.closing = true;
     this.clearIdleTimer();
+    this.clearTabPersistTimer();
+    this.saveActiveTabSnapshot();
+    this.writeTabsToSettings();
+    void this.plugin.saveSettings();
+    if (this.fileOpenRef) {
+      this.app.workspace.offref(this.fileOpenRef);
+      this.fileOpenRef = null;
+    }
     this.client?.dispose();
     this.client = null;
     this.contentEl.empty();
@@ -401,16 +438,26 @@ export class DoubaoView extends ItemView {
     menuBtn.onclick = () => void this.toggleDrawer();
 
     const brand = topbar.createDiv({ cls: "doubao-brand" });
-    brand.createSpan({ cls: "doubao-brand-logo", attr: { "aria-label": "豆包" } });
-    brand.createSpan({ cls: "doubao-title", text: "豆包" });
+    brand.createSpan({ cls: "doubao-brand-logo", attr: { "aria-label": "Obsidian 连接器" } });
+    brand.createSpan({ cls: "doubao-title", text: "Obsidian 连接器" });
     topbar.createDiv({ cls: "doubao-topbar-spacer" });
 
     const newBtnTop = topbar.createEl("button", {
       cls: "doubao-icon-btn",
-      attr: { "aria-label": "新对话" },
+      attr: { "aria-label": "新对话标签页", title: "新对话" },
     });
     setIcon(newBtnTop, "square-pen");
     newBtnTop.onclick = () => void this.startNewConversation();
+
+    // Browser-like conversation tab strip
+    const tabStrip = this.rootEl.createDiv({ cls: "doubao-tab-strip" });
+    this.tabsListEl = tabStrip.createDiv({ cls: "doubao-tabs-list" });
+    const addTabBtn = tabStrip.createEl("button", {
+      cls: "doubao-tab-add",
+      attr: { "aria-label": "新对话标签页", title: "新对话" },
+    });
+    setIcon(addTabBtn, "plus");
+    addTabBtn.onclick = () => void this.startNewConversation();
 
     // Drawer
     this.backdropEl = this.rootEl.createDiv({ cls: "doubao-drawer-backdrop" });
@@ -425,7 +472,7 @@ export class DoubaoView extends ItemView {
 
     const tabs = this.drawerEl.createDiv({ cls: "doubao-drawer-tabs" });
     this.tabAcp = tabs.createEl("button", { cls: "doubao-tab is-active", text: "Obsidian 对话" });
-    this.tabApp = tabs.createEl("button", { cls: "doubao-tab", text: "豆包 App" });
+    this.tabApp = tabs.createEl("button", { cls: "doubao-tab", text: "App 历史" });
     this.tabAcp.onclick = () => {
       this.drawerTab = "acp";
       this.updateDrawerTabs();
@@ -485,7 +532,7 @@ export class DoubaoView extends ItemView {
     this.textareaEl = composer.createEl("textarea", {
       cls: "doubao-input",
       attr: {
-        placeholder: "给豆包发消息…  Enter 发送，Shift+Enter 换行",
+        placeholder: "给 AI 发消息…  Enter 发送，Shift+Enter 换行",
         rows: "2",
       },
     });
@@ -498,10 +545,16 @@ export class DoubaoView extends ItemView {
     this.textareaEl.addEventListener("paste", (evt: ClipboardEvent) => {
       void this.handlePaste(evt);
     });
+    this.textareaEl.addEventListener("input", () => {
+      const tab = this.currentTab();
+      if (!tab) return;
+      tab.draft = this.textareaEl.value;
+      this.schedulePersistTabs();
+    });
     this.sendBtn = composer.createEl("button", { cls: "doubao-send-btn", text: "发送" });
     this.sendBtn.onclick = () => void this.onSend();
 
-    this.statusEl = footer.createDiv({ cls: "doubao-status", text: "正在连接豆包 CLI…" });
+    this.statusEl = footer.createDiv({ cls: "doubao-status", text: "正在连接 CLI…" });
   }
 
   // -------------------------------------------------------------- Session API
@@ -530,7 +583,7 @@ export class DoubaoView extends ItemView {
           if (!this.closing) {
             this.busy = false;
             this.updateSendButton();
-            this.setStatus(`豆包 CLI 已退出（${code ?? "?"}）`, true);
+            this.setStatus(`CLI 已退出（${code ?? "?"}）`, true);
           }
         },
       }
@@ -546,40 +599,319 @@ export class DoubaoView extends ItemView {
     }
   }
 
+  private makeTab(init: Partial<ConversationTab> & { sessionId: string }): ConversationTab {
+    return {
+      sessionId: init.sessionId,
+      title: init.title ?? "",
+      lastFilePath: init.lastFilePath ?? "",
+      draft: init.draft ?? "",
+      messages: init.messages ?? [],
+      configOptions: init.configOptions ?? [],
+      modeOptions: init.modeOptions ?? [],
+      currentModeId: init.currentModeId ?? "",
+      loaded: init.loaded ?? false,
+    };
+  }
+
+  private currentTab(): ConversationTab | null {
+    if (!this.sessionId) return null;
+    return this.tabs.find((t) => t.sessionId === this.sessionId) ?? null;
+  }
+
+  private currentNotePath(): string {
+    try {
+      return this.app.workspace.getActiveFile()?.path ?? "";
+    } catch {
+      return "";
+    }
+  }
+
+  private displayTabTitle(tab: ConversationTab): string {
+    const stored = (tab.title || "").trim();
+    if (stored && stored !== "新对话") return stored;
+    const first = tab.messages
+      .find((m) => m.role === "user")
+      ?.text.replace(/\s+/g, " ")
+      .trim();
+    if (first) return first.length > 16 ? first.slice(0, 16) + "…" : first;
+    return "新对话";
+  }
+
+  private saveActiveTabSnapshot(): void {
+    const tab = this.currentTab();
+    if (!tab) return;
+    tab.messages = this.messages;
+    tab.configOptions = this.configOptions;
+    tab.modeOptions = this.modeOptions;
+    tab.currentModeId = this.currentModeId;
+    if (this.textareaEl) tab.draft = this.textareaEl.value;
+  }
+
+  private writeTabsToSettings(): void {
+    const active = this.currentTab();
+    this.settings.openTabs = this.tabs.map((t) => ({
+      sessionId: t.sessionId,
+      title: t.title,
+      lastFilePath: t.lastFilePath,
+      draft: t.draft,
+    }));
+    this.settings.activeTabId = active?.sessionId ?? "";
+    if (active) this.settings.lastSessionId = active.sessionId;
+  }
+
+  private schedulePersistTabs(): void {
+    if (this.tabPersistTimer !== null) return;
+    this.tabPersistTimer = window.setTimeout(() => {
+      this.tabPersistTimer = null;
+      void this.persistTabsNow();
+    }, 350);
+  }
+
+  private clearTabPersistTimer(): void {
+    if (this.tabPersistTimer !== null) {
+      window.clearTimeout(this.tabPersistTimer);
+      this.tabPersistTimer = null;
+    }
+  }
+
+  private async persistTabsNow(): Promise<void> {
+    this.clearTabPersistTimer();
+    this.saveActiveTabSnapshot();
+    this.writeTabsToSettings();
+    await this.plugin.saveSettings();
+  }
+
   private async initSession(): Promise<void> {
     if (this.initializing) return;
     this.initializing = true;
     try {
       await this.ensureStarted();
-      if (this.settings.startupBehavior === "last" && this.settings.lastSessionId) {
+      const stored = Array.isArray(this.settings.openTabs) ? this.settings.openTabs : [];
+      this.tabs = stored
+        .filter((t) => t && typeof t.sessionId === "string" && t.sessionId)
+        .map((t) =>
+          this.makeTab({
+            sessionId: t.sessionId,
+            title: t.title ?? "",
+            lastFilePath: t.lastFilePath ?? "",
+            draft: t.draft ?? "",
+            loaded: false,
+          })
+        );
+
+      if (this.tabs.length) {
+        const wanted = this.settings.activeTabId || this.settings.lastSessionId;
+        const target = this.tabs.find((t) => t.sessionId === wanted) ?? this.tabs[this.tabs.length - 1];
         try {
-          await this.loadSessionById(this.settings.lastSessionId);
+          await this.activateTab(target, { initial: true, restoreFile: false });
+        } catch (err) {
+          console.warn("[doubao-code] 恢复标签页失败，尝试其他标签页", err);
+          this.tabs = this.tabs.filter((t) => t.sessionId !== target.sessionId);
+          if (this.tabs.length) {
+            await this.activateTab(this.tabs[this.tabs.length - 1], { initial: true });
+          } else {
+            await this.createNewTab();
+          }
+        }
+        if (this.settings.startupBehavior === "new") {
+          await this.createNewTab();
+        }
+        return;
+      }
+
+      if (this.settings.startupBehavior === "last" && this.settings.lastSessionId) {
+        const tab = this.makeTab({
+          sessionId: this.settings.lastSessionId,
+          lastFilePath: this.currentNotePath(),
+          loaded: false,
+        });
+        this.tabs.push(tab);
+        try {
+          await this.activateTab(tab, { initial: true });
           return;
         } catch (err) {
           console.warn("[doubao-code] 恢复上次对话失败，改为新开对话", err);
+          this.tabs = [];
         }
       }
-      await this.createNewSession();
+      await this.createNewTab();
     } catch (err) {
       this.setStatus(`连接失败：${errorMessage(err)}`, true);
-      this.showFatal(`无法连接豆包 CLI：${errorMessage(err)}`);
+      this.showFatal(`无法连接 CLI：${errorMessage(err)}`);
     } finally {
       this.initializing = false;
     }
   }
 
-  private async createNewSession(): Promise<void> {
-    const client = await this.ensureStarted();
-    const res = await client.newSession(this.getVaultPath());
-    this.sessionId = res.sessionId;
-    this.messages = [];
+  private restoreTabState(tab: ConversationTab): void {
+    this.sessionId = tab.sessionId;
+    this.messages = tab.messages;
+    this.configOptions = tab.configOptions;
+    this.modeOptions = tab.modeOptions;
+    this.currentModeId = tab.currentModeId;
     this.currentAssistant = null;
-    this.applySessionState(res);
-    this.settings.lastSessionId = res.sessionId;
-    await this.plugin.saveSettings();
-    await this.applyDefaults();
-    this.setStatus("就绪");
+    this.busy = false;
+    this.replaying = false;
+    this.permissionOpen = false;
+    if (this.textareaEl) {
+      this.textareaEl.value = tab.draft || "";
+      this.autoGrowTextarea();
+    }
+    this.renderModelSelect();
+    this.renderEffortSelect();
+    this.renderModeSelect();
+    this.updateSendButton();
+    this.renderTabs();
     this.renderNow();
+  }
+
+  private async loadTabSession(tab: ConversationTab): Promise<void> {
+    const client = await this.ensureStarted();
+    this.restoreTabState(tab);
+    this.replaying = true;
+    this.configOptions = [];
+    this.modeOptions = [];
+    this.currentModeId = "";
+    this.setStatus("正在载入对话…");
+    try {
+      const res = await client.loadSession(tab.sessionId, this.getVaultPath());
+      this.applySessionState(res);
+      if (res?.title && !tab.title) tab.title = res.title;
+      for (const m of this.messages) m.done = true;
+      tab.loaded = true;
+      this.saveActiveTabSnapshot();
+      this.setStatus("就绪");
+      this.renderTabs();
+      this.renderNow();
+      await this.persistTabsNow();
+    } finally {
+      this.replaying = false;
+    }
+  }
+
+  private async activateTab(
+    tab: ConversationTab,
+    opts: { restoreFile?: boolean; initial?: boolean; closeDrawer?: boolean } = {}
+  ): Promise<void> {
+    if (!opts.initial && tab.sessionId === this.sessionId) {
+      if (opts.closeDrawer) await this.toggleDrawer(false);
+      return;
+    }
+    if (!opts.initial && this.busy) {
+      new Notice("请先停止当前任务");
+      return;
+    }
+    const prev = this.currentTab();
+    const prevSessionId = this.sessionId;
+    if (prev && prev.sessionId !== tab.sessionId) {
+      prev.lastFilePath = this.currentNotePath() || prev.lastFilePath;
+      prev.draft = this.textareaEl?.value ?? prev.draft;
+      this.saveActiveTabSnapshot();
+    }
+
+    if (tab.loaded) {
+      this.restoreTabState(tab);
+      this.setStatus("就绪");
+      await this.persistTabsNow();
+    } else {
+      try {
+        await this.loadTabSession(tab);
+      } catch (err) {
+        this.replaying = false;
+        if (prev && prevSessionId) {
+          this.restoreTabState(prev);
+        }
+        throw err;
+      }
+    }
+
+    if (opts.restoreFile) {
+      try {
+        await this.restoreNoteForTab(tab);
+      } catch (err) {
+        console.warn("[doubao-code] 切换关联文件失败", err);
+      }
+    }
+    if (opts.closeDrawer) await this.toggleDrawer(false);
+    if (!this.busy && this.textareaEl) {
+      try {
+        this.textareaEl.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  private async restoreNoteForTab(tab: ConversationTab): Promise<void> {
+    const path = tab.lastFilePath;
+    if (!path) return;
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return;
+    const leaves = this.app.workspace.getLeavesOfType("markdown");
+    let leaf =
+      leaves.find((l) => ((l.view as any).file as TFile | undefined)?.path === path) ?? null;
+    if (!leaf) {
+      const recent = this.app.workspace.getMostRecentLeaf();
+      leaf =
+        recent && recent.view?.getViewType?.() === "markdown"
+          ? recent
+          : leaves[0] ?? this.app.workspace.getLeaf("tab");
+    }
+    if (!leaf) return;
+    const current = (leaf.view as any).file as TFile | undefined;
+    if (!current || current.path !== path) {
+      await leaf.openFile(file, { active: false });
+    }
+    this.app.workspace.setActiveLeaf(leaf, { focus: false });
+  }
+
+  private async createNewTab(): Promise<void> {
+    const client = await this.ensureStarted();
+    const prev = this.currentTab();
+    if (prev) {
+      prev.lastFilePath = this.currentNotePath() || prev.lastFilePath;
+      prev.draft = this.textareaEl?.value ?? prev.draft;
+      this.saveActiveTabSnapshot();
+    }
+    const res = await client.newSession(this.getVaultPath());
+    const tab = this.makeTab({
+      sessionId: res.sessionId,
+      title: "新对话",
+      lastFilePath: this.currentNotePath(),
+      loaded: true,
+    });
+    this.tabs.push(tab);
+    this.sessionId = tab.sessionId;
+    this.messages = tab.messages;
+    this.configOptions = tab.configOptions;
+    this.modeOptions = tab.modeOptions;
+    this.currentModeId = tab.currentModeId;
+    this.currentAssistant = null;
+    this.busy = false;
+    this.replaying = false;
+    if (this.textareaEl) {
+      this.textareaEl.value = "";
+      this.autoGrowTextarea();
+    }
+    this.renderTabs();
+    this.renderModelSelect();
+    this.renderEffortSelect();
+    this.renderModeSelect();
+    this.applySessionState(res);
+    await this.applyDefaults();
+    this.saveActiveTabSnapshot();
+    this.settings.lastSessionId = tab.sessionId;
+    await this.persistTabsNow();
+    this.setStatus("就绪");
+    this.updateSendButton();
+    this.renderNow();
+    if (this.textareaEl) {
+      try {
+        this.textareaEl.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   private async applyDefaults(): Promise<void> {
@@ -625,26 +957,6 @@ export class DoubaoView extends ItemView {
           console.warn("[doubao-code] 应用默认推理强度失败", err);
         }
       }
-    }
-  }
-
-  private async loadSessionById(id: string): Promise<void> {
-    const client = await this.ensureStarted();
-    this.messages = [];
-    this.currentAssistant = null;
-    this.replaying = true;
-    this.setStatus("正在载入对话…");
-    try {
-      const res = await client.loadSession(id, this.getVaultPath());
-      this.sessionId = id;
-      this.applySessionState(res);
-      this.settings.lastSessionId = id;
-      await this.plugin.saveSettings();
-      this.setStatus("就绪");
-    } finally {
-      this.replaying = false;
-      for (const m of this.messages) m.done = true;
-      this.renderNow();
     }
   }
 
@@ -731,6 +1043,8 @@ export class DoubaoView extends ItemView {
     try {
       const res = await this.client.setConfigOption(this.sessionId, "model", value);
       if (Array.isArray(res?.configOptions)) this.ingestConfigOptions(res.configOptions);
+      this.saveActiveTabSnapshot();
+      await this.persistTabsNow();
       const name = this.modelSelect.selectedOptions[0]?.textContent ?? value;
       new Notice(`已切换模型：${name}`);
       this.setStatus(`就绪 · ${name}`);
@@ -746,8 +1060,9 @@ export class DoubaoView extends ItemView {
     try {
       const res = await this.client.setConfigOption(this.sessionId, "effort", value);
       if (Array.isArray(res?.configOptions)) this.ingestConfigOptions(res.configOptions);
+      this.saveActiveTabSnapshot();
       this.settings.defaultEffort = value;
-      await this.plugin.saveSettings();
+      await this.persistTabsNow();
       new Notice(`推理强度：${effortLabel(value)}`);
     } catch (err) {
       new Notice(`切换推理强度失败：${errorMessage(err)}`);
@@ -762,6 +1077,8 @@ export class DoubaoView extends ItemView {
     try {
       await this.client.setMode(this.sessionId, value);
       this.currentModeId = value;
+      this.saveActiveTabSnapshot();
+      await this.persistTabsNow();
       new Notice(`权限模式：${modeLabel(value)}`);
     } catch (err) {
       new Notice(`切换模式失败：${errorMessage(err)}`);
@@ -786,12 +1103,17 @@ export class DoubaoView extends ItemView {
     const client = this.client;
     let sessionId = this.sessionId;
     if (!client || !sessionId) {
-      new Notice("尚未连接豆包 CLI");
+      new Notice("尚未连接 CLI");
       return;
     }
 
     this.textareaEl.value = "";
     this.autoGrowTextarea();
+    const activeTab = this.currentTab();
+    if (activeTab) {
+      activeTab.draft = "";
+      activeTab.lastFilePath = this.currentNotePath() || activeTab.lastFilePath;
+    }
 
     const userMsg: UiMessage = {
       id: "u-" + Date.now(),
@@ -814,7 +1136,7 @@ export class DoubaoView extends ItemView {
     this.busy = true;
     this.clearIdleTimer();
     this.updateSendButton();
-    this.setStatus("豆包正在思考…");
+    this.setStatus("正在思考…");
     this.renderNow();
 
     try {
@@ -833,7 +1155,11 @@ export class DoubaoView extends ItemView {
       this.currentAssistant = null;
       this.clearIdleTimer();
       this.updateSendButton();
+      this.saveActiveTabSnapshot();
+      this.renderTabs();
       this.renderNow();
+      void this.persistTabsNow();
+      void this.refreshTabTitles();
     }
   }
 
@@ -893,7 +1219,7 @@ export class DoubaoView extends ItemView {
     if (!this.messagesEl) return;
     this.messagesEl.empty();
     const box = this.messagesEl.createDiv({ cls: "doubao-fatal" });
-    box.createEl("div", { cls: "doubao-fatal-title", text: "无法连接豆包 CLI" });
+    box.createEl("div", { cls: "doubao-fatal-title", text: "无法连接 CLI" });
     box.createEl("div", { cls: "doubao-fatal-body", text: message });
     const hint = box.createEl("div", {
       cls: "doubao-fatal-hint",
@@ -1066,6 +1392,76 @@ export class DoubaoView extends ItemView {
 
   // ------------------------------------------------------------- Rendering
 
+  private renderTabs(): void {
+    if (!this.tabsListEl) return;
+    this.tabsListEl.empty();
+    for (const tab of this.tabs) {
+      const active = tab.sessionId === this.sessionId;
+      const title = this.displayTabTitle(tab);
+      const el = this.tabsListEl.createDiv({
+        cls: "doubao-conv-tab" + (active ? " is-active" : ""),
+        attr: { title, role: "tab", "aria-selected": active ? "true" : "false" },
+      });
+      el.createSpan({ cls: "doubao-conv-tab-title", text: title });
+      const closeBtn = el.createEl("button", {
+        cls: "doubao-conv-tab-close",
+        attr: { type: "button", "aria-label": "关闭标签页", title: "关闭标签页" },
+      });
+      setIcon(closeBtn, "x");
+      closeBtn.onclick = (evt: MouseEvent) => {
+        evt.stopPropagation();
+        void this.closeTab(tab.sessionId);
+      };
+      el.onclick = () => void this.switchToTab(tab.sessionId);
+      el.onauxclick = (evt: MouseEvent) => {
+        if (evt.button === 1) {
+          evt.preventDefault();
+          void this.closeTab(tab.sessionId);
+        }
+      };
+    }
+    const activeEl = this.tabsListEl.querySelector(".doubao-conv-tab.is-active") as HTMLElement | null;
+    if (activeEl) {
+      window.setTimeout(() => {
+        try {
+          activeEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+        } catch {
+          /* ignore */
+        }
+      }, 0);
+    }
+  }
+
+  private applyAcpTitles(sessions: AcpSessionInfo[]): void {
+    let changed = false;
+    for (const s of sessions) {
+      if (!s.sessionId || !s.title) continue;
+      const tab = this.tabs.find((t) => t.sessionId === s.sessionId);
+      if (tab && tab.title !== s.title) {
+        tab.title = s.title;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.renderTabs();
+      this.schedulePersistTabs();
+    }
+  }
+
+  private async refreshTabTitles(): Promise<void> {
+    try {
+      const client = this.client;
+      if (!client || !client.isRunning) return;
+      const res = await client.listSessions(this.getVaultPath());
+      const all: AcpSessionInfo[] = Array.isArray(res?.sessions) ? res.sessions : [];
+      const vp = this.getVaultPath();
+      const local = all.filter((s) => !s.cwd || s.cwd === vp);
+      this.applyAcpTitles(local.length ? local : all);
+    } catch {
+      /* title refresh is best-effort */
+    }
+  }
+
   private scheduleRender(): void {
     if (this.renderScheduled) return;
     this.renderScheduled = true;
@@ -1090,7 +1486,7 @@ export class DoubaoView extends ItemView {
         continue;
       }
       const row = this.messagesEl.createDiv({ cls: "doubao-row is-assistant" });
-      const avatar = row.createDiv({ cls: "doubao-avatar", attr: { "aria-label": "豆包" } });
+      const avatar = row.createDiv({ cls: "doubao-avatar", attr: { "aria-label": "AI" } });
       const body = row.createDiv({ cls: "doubao-assistant-body" });
 
       if (msg.thoughts) {
@@ -1158,11 +1554,11 @@ export class DoubaoView extends ItemView {
 
   private renderEmptyState(): void {
     const empty = this.messagesEl.createDiv({ cls: "doubao-empty" });
-    const logo = empty.createDiv({ cls: "doubao-empty-logo", attr: { "aria-label": "豆包" } });
-    empty.createDiv({ cls: "doubao-empty-title", text: "今天想让豆包做点什么？" });
+    const logo = empty.createDiv({ cls: "doubao-empty-logo", attr: { "aria-label": "Obsidian 连接器" } });
+    empty.createDiv({ cls: "doubao-empty-title", text: "今天想做点什么？" });
     empty.createDiv({
       cls: "doubao-empty-sub",
-      text: "你的笔记库就是豆包的工作目录，它可以读笔记、改文件、跑命令。",
+      text: "连接豆包与 Obsidian：你的笔记库就是 AI 的工作目录，可以读笔记、改文件、跑命令。",
     });
     const suggestions = empty.createDiv({ cls: "doubao-suggestions" });
     const items = ["总结我最近改过的笔记", "帮我检查这篇笔记里的错误", "在当前文件夹里找资料"];
@@ -1205,6 +1601,7 @@ export class DoubaoView extends ItemView {
         this.acpSessions = (local.length ? local : all).slice().sort((a, b) => {
           return String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? ""));
         });
+        this.applyAcpTitles(this.acpSessions);
       } else if (!this.appSessionsCache) {
         const cli = resolveDoubaoPath(this.settings.cliPath);
         this.appSessionsCache = await listAppSessions(cli, buildEnv(cli));
@@ -1238,6 +1635,7 @@ export class DoubaoView extends ItemView {
       for (const s of sessions) {
         const item = this.drawerBodyEl.createDiv({ cls: "doubao-history-item has-actions" });
         if (s.sessionId === this.sessionId) item.addClass("is-active");
+        else if (this.tabs.some((t) => t.sessionId === s.sessionId)) item.addClass("is-in-tab");
         item.createDiv({ cls: "doubao-history-title", text: s.title || "未命名对话" });
         item.createDiv({ cls: "doubao-history-meta", text: fmtDate(s.updatedAt) });
 
@@ -1262,7 +1660,7 @@ export class DoubaoView extends ItemView {
           this.promptDeleteSession(s);
         };
 
-        item.onclick = () => void this.switchToAcpSession(s.sessionId);
+        item.onclick = () => void this.openAcpSession(s);
       }
       return;
     }
@@ -1272,7 +1670,7 @@ export class DoubaoView extends ItemView {
     if (!sessions.length) {
       this.drawerBodyEl.createDiv({
         cls: "doubao-drawer-empty",
-        text: q ? "没有匹配的对话" : "没有找到豆包 App 对话",
+        text: q ? "没有匹配的对话" : "没有找到 App 历史对话",
       });
       return;
     }
@@ -1284,19 +1682,76 @@ export class DoubaoView extends ItemView {
     }
   }
 
-  private async switchToAcpSession(id: string): Promise<void> {
-    if (this.busy) {
+  private async switchToTab(sessionId: string): Promise<void> {
+    if (sessionId === this.sessionId) return;
+    const tab = this.tabs.find((t) => t.sessionId === sessionId);
+    if (!tab) return;
+    try {
+      await this.activateTab(tab, { restoreFile: true });
+    } catch (err) {
+      new Notice(`切换对话失败：${errorMessage(err)}`);
+      this.setStatus("就绪");
+    }
+  }
+
+  private async closeTab(sessionId: string): Promise<void> {
+    const idx = this.tabs.findIndex((t) => t.sessionId === sessionId);
+    if (idx < 0) return;
+    const closing = this.tabs[idx];
+    if (closing.sessionId === this.sessionId && this.busy) {
       new Notice("请先停止当前任务");
       return;
     }
-    if (id === this.sessionId) {
-      await this.toggleDrawer(false);
+    const wasActive = closing.sessionId === this.sessionId;
+    if (wasActive) {
+      this.saveActiveTabSnapshot();
+      this.sessionId = null;
+      this.messages = [];
+      this.currentAssistant = null;
+      this.configOptions = [];
+      this.modeOptions = [];
+      this.currentModeId = "";
+    }
+    this.tabs.splice(idx, 1);
+    if (!wasActive) {
+      this.renderTabs();
+      await this.persistTabsNow();
       return;
     }
+    if (this.tabs.length) {
+      const next = this.tabs[Math.min(idx, this.tabs.length - 1)];
+      try {
+        await this.activateTab(next, { restoreFile: true });
+      } catch (err) {
+        new Notice(`切换对话失败：${errorMessage(err)}`);
+        await this.createNewTab();
+      }
+    } else {
+      await this.createNewTab();
+    }
+  }
+
+  private async openAcpSession(s: AcpSessionInfo): Promise<void> {
+    let tab = this.tabs.find((t) => t.sessionId === s.sessionId);
+    if (!tab) {
+      tab = this.makeTab({
+        sessionId: s.sessionId,
+        title: s.title ?? "",
+        lastFilePath: this.currentNotePath(),
+        loaded: false,
+      });
+      this.tabs.push(tab);
+    } else if (s.title && tab.title !== s.title) {
+      tab.title = s.title;
+    }
     try {
-      await this.loadSessionById(id);
-      await this.toggleDrawer(false);
+      await this.activateTab(tab, { restoreFile: true, closeDrawer: true });
     } catch (err) {
+      if (!tab.loaded) {
+        this.tabs = this.tabs.filter((t) => t.sessionId !== s.sessionId);
+        this.renderTabs();
+        await this.persistTabsNow();
+      }
       new Notice(`载入对话失败：${errorMessage(err)}`);
       this.setStatus("就绪");
     }
@@ -1315,6 +1770,12 @@ export class DoubaoView extends ItemView {
       const cli = resolveDoubaoPath(this.settings.cliPath);
       await renameSession(cli, buildEnv(cli), s.sessionId, title, s);
       s.title = title;
+      const tab = this.tabs.find((t) => t.sessionId === s.sessionId);
+      if (tab) {
+        tab.title = title;
+        this.renderTabs();
+        await this.persistTabsNow();
+      }
       new Notice("已重命名对话");
       await this.refreshDrawer();
     } catch (err) {
@@ -1338,11 +1799,32 @@ export class DoubaoView extends ItemView {
       const cli = resolveDoubaoPath(this.settings.cliPath);
       await deleteSession(cli, buildEnv(cli), s.sessionId, s);
       new Notice("已删除对话");
-      if (s.sessionId === this.sessionId) {
+      const idx = this.tabs.findIndex((t) => t.sessionId === s.sessionId);
+      const wasActive = s.sessionId === this.sessionId;
+      if (idx >= 0) {
+        if (wasActive) {
+          this.sessionId = null;
+          this.messages = [];
+          this.currentAssistant = null;
+          this.configOptions = [];
+          this.modeOptions = [];
+          this.currentModeId = "";
+        }
+        this.tabs.splice(idx, 1);
+        if (wasActive) {
+          if (this.tabs.length) {
+            const next = this.tabs[Math.min(idx, this.tabs.length - 1)];
+            await this.activateTab(next, { restoreFile: true });
+          } else {
+            await this.createNewTab();
+          }
+        } else {
+          this.renderTabs();
+          await this.persistTabsNow();
+        }
+      } else if (wasActive) {
         this.sessionId = null;
-        this.settings.lastSessionId = "";
-        await this.plugin.saveSettings();
-        await this.createNewSession();
+        await this.createNewTab();
       }
       await this.refreshDrawer();
     } catch (err) {
@@ -1370,7 +1852,12 @@ export class DoubaoView extends ItemView {
     }
     try {
       await this.toggleDrawer(false);
-      await this.createNewSession();
+      const current = this.currentTab();
+      if (current && current.messages.length === 0 && !(this.textareaEl?.value || "").trim()) {
+        if (this.textareaEl) this.textareaEl.focus();
+        return;
+      }
+      await this.createNewTab();
       this.appSessionsCache = null;
     } catch (err) {
       new Notice(`新建对话失败：${errorMessage(err)}`);
