@@ -25,6 +25,9 @@ import {
 
 export const VIEW_TYPE_DOUBAO = "doubao-code-view";
 
+/** 回合完全静默多久后才触发兜底取消（见 armIdleTimer）。 */
+const TURN_SILENCE_GUARD_MS = 10 * 60 * 1000;
+
 interface UiTool {
   id: string;
   title: string;
@@ -362,7 +365,7 @@ export class DoubaoView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Obsidian 连接器";
+    return "Doubaodian";
   }
 
   getIcon(): string {
@@ -438,8 +441,8 @@ export class DoubaoView extends ItemView {
     menuBtn.onclick = () => void this.toggleDrawer();
 
     const brand = topbar.createDiv({ cls: "doubao-brand" });
-    brand.createSpan({ cls: "doubao-brand-logo", attr: { "aria-label": "Obsidian 连接器" } });
-    brand.createSpan({ cls: "doubao-title", text: "Obsidian 连接器" });
+    brand.createSpan({ cls: "doubao-brand-logo", attr: { "aria-label": "Doubaodian" } });
+    brand.createSpan({ cls: "doubao-title", text: "Doubaodian" });
     topbar.createDiv({ cls: "doubao-topbar-spacer" });
 
     const newBtnTop = topbar.createEl("button", {
@@ -1164,9 +1167,10 @@ export class DoubaoView extends ItemView {
   }
 
   /**
-   * 豆包 CLI 2.41.1 的 ACP 在「纯文本回合」结束时有时不会返回 session/prompt 的
-   * stopReason（回合一直停在 busy）。这里在流式输出停止 3.5 秒、且没有正在运行
-   * 的工具/权限弹窗时，自动发一次 session/cancel 把回合计为收尾。
+   * 兜底看门狗：正常回合由 session/prompt 的响应（stopReason）来收尾，不依赖静默超时。
+   * 推理模型（尤其 effort=xhigh）在两步之间可能静默思考几十秒，工具调用期间也可能
+   * 长时间没有新通知，所以这里只在「连续 10 分钟没有任何会话更新」且「没有正在运行
+   * 的工具、没有待确认权限弹窗」时才取消回合，避免把正常任务拦腰截断。
    */
   private armIdleTimer(): void {
     this.clearIdleTimer();
@@ -1174,7 +1178,7 @@ export class DoubaoView extends ItemView {
     this.idleTimer = window.setTimeout(() => {
       this.idleTimer = null;
       this.maybeFinishTurn();
-    }, 3500);
+    }, TURN_SILENCE_GUARD_MS);
   }
 
   private clearIdleTimer(): void {
@@ -1194,6 +1198,7 @@ export class DoubaoView extends ItemView {
       );
       if (running) return;
     }
+    console.warn("[doubao-code] 回合长时间无响应，发送 session/cancel 兜底");
     this.client.cancel(this.sessionId);
   }
 
@@ -1554,7 +1559,7 @@ export class DoubaoView extends ItemView {
 
   private renderEmptyState(): void {
     const empty = this.messagesEl.createDiv({ cls: "doubao-empty" });
-    const logo = empty.createDiv({ cls: "doubao-empty-logo", attr: { "aria-label": "Obsidian 连接器" } });
+    const logo = empty.createDiv({ cls: "doubao-empty-logo", attr: { "aria-label": "Doubaodian" } });
     empty.createDiv({ cls: "doubao-empty-title", text: "今天想做点什么？" });
     empty.createDiv({
       cls: "doubao-empty-sub",

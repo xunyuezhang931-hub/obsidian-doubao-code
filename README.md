@@ -1,19 +1,24 @@
-# Obsidian Connector
+# Doubaodian
 
-把 **豆包 CLI** 接进 Obsidian 侧栏的第三方连接器——就像 [Claudian](https://github.com/YishenTu/claudian) 把 Claude Code 和 Obsidian 连接起来一样，它把豆包 CLI 和 Obsidian 连接起来。界面克制、干净，配色取自豆包蓝白（`#1664FF`）。
+**Doubaodian = Doubao + Obsidian**（仿 [Claudian](https://github.com/YishenTu/claudian) 把 Claude 与 Obsidian 合词的构词法）。它是一个把 **豆包 CLI** 接进 Obsidian 侧栏的第三方连接器——就像 Claudian 把 Claude Code 和 Obsidian 连接起来一样，Doubaodian 把豆包 CLI 和 Obsidian 连接起来。界面克制、干净，配色取自豆包蓝白（`#1664FF`）。
 
 你的笔记库（vault）就是 AI 的工作目录：它可以读笔记、改文件、跑命令，每次工具调用都会以卡片呈现，涉及权限时弹窗确认。
 
-> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装与 BRAT 自动更新而保留；界面上显示的名称是 **Obsidian Connector / Obsidian 连接器**。
+> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装与 BRAT 自动更新而保留；界面上显示的名称是 **Doubaodian**。
 
 ## 安装
 
 - **用户安装指南（详细步骤 + 常见问题）**：[INSTALL.md](INSTALL.md)
 - **让 AI 帮你装**：把 [AI-INSTALL.md](AI-INSTALL.md) 里的「可复制提示词」整段发给能操作你电脑的 AI。
-- **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Obsidian Connector**。
+- **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Doubaodian**。
 - **手动**：从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到 `<你的 Vault>/.obsidian/plugins/doubao-code/`，重启 Obsidian 并在第三方插件里启用。
 
-当前版本：[v0.3.0](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.3.0)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+当前版本：[v0.3.1](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.3.1)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+
+### v0.3.1 更新
+
+- **修掉「回复到一半自动停止」**：v0.3.0 及更早版本在流式输出静默 3.5 秒后会自动发送 `session/cancel`，本意是给不返回结束标记的回合收尾；但推理模型（尤其 `xhigh` 推理强度）在两步之间经常静默思考 8～25 秒，工具调用完成后也可能等下一段输出，结果正常任务被拦腰截断。v0.3.1 改为完全由 `session/prompt` 的 `stopReason` 收尾，只在「连续 10 分钟没有任何会话更新」且没有运行中工具、没有权限弹窗时做兜底取消；想提前结束仍然点发送按钮（「停止」）。
+- **正式改名 Doubaodian**：面板标题、设置页、Ribbon 与命令都从「Obsidian 连接器」改为 **Doubaodian**（Doubao + Obsidian，类似 Claudian 的合词命名）；仓库名与插件 ID 保持不变。
 
 ### v0.3.0 更新
 
@@ -56,14 +61,14 @@ npm run build   # 类型检查 + 生产构建
 - 豆包 ACP 的 `promptCapabilities` 为空：不能把图片直接放进 prompt 消息里，但 AI 可以通过读文件工具读取 vault 里的图片/PDF。本插件通过「粘贴 → 存盘 → 给路径」绕过这一点。
 - 豆包 App 里的**老对话**（数字 ID）不能用 ACP `session/load` 续聊（返回 `-32002 Resource not found`），所以历史抽屉里它们目前是只读查看；「带上下文新开对话」在路线图上。
 - CLI 的每个会话都会出现在豆包 App 的对话列表里（CLI 本身没有关闭这个的开关）。
-- 豆包 CLI `2.41.1` 的 ACP 纯文本回合有时不返回结束标记：插件会在 3.5 秒无新输出且没有待确认工具时自动发送 `session/cancel` 收尾（已生成的内容不受影响）。
+- 回合结束以 CLI 返回的 `session/prompt` 响应为准；如果 CLI 异常地一直不返回，插件会在连续 10 分钟完全静默且没有运行中工具/权限弹窗时取消兜底（v0.3.0 及更早版本是 3.5 秒，会误伤长思考，已在 v0.3.1 修复）。
 - 豆包 CLI 的 ACP `configOptions` 没有暴露模型的上下文窗口长度，所以模型栏只能显示模型与推理强度，无法显示/设置上下文上限。
 - 历史抽屉暂未实现本地置顶与项目分组（CLI 不提供对应能力，需要插件自己维护本地数据）。
 
 ## 命名与致谢
 
-- 本项目的界面风格与侧栏交互灵感来自 [Claudian](https://github.com/YishenTu/claudian)（作者 Yishen Tu）以及 Anthropic 的 Claude Code；Obsidian Connector 是独立的第三方实现，与 Claude、Claudian 项目没有隶属或官方关联。
-- 插件界面上使用通用名称「Obsidian 连接器 / Obsidian Connector」；「豆包 / Doubao」只在描述所连接的 CLI（`doubao` 命令、豆包 CLI 路径等）时做描述性使用，表示本插件连接的是这个 CLI，不代表字节跳动或豆包官方。插件内的莫比乌斯环图标取自公开图标库 lobe-icons，相关权利归原权利人所有。仓库名与插件 ID 为兼容升级而保留。
+- 本项目的界面风格与侧栏交互灵感来自 [Claudian](https://github.com/YishenTu/claudian)（作者 Yishen Tu）以及 Anthropic 的 Claude Code；Doubaodian 是独立的第三方实现，与 Claude、Claudian 项目没有隶属或官方关联；「Doubaodian」这个名字也是仿 Claudian 的「Claude + Obsidian」合词方式，把 Doubao 与 Obsidian 合在一起。
+- 「豆包 / Doubao」只在插件名称（Doubaodian）与描述所连接的 CLI（`doubao` 命令、豆包 CLI 路径等）时做描述性使用，表示本插件连接的是这个 CLI，不代表字节跳动或豆包官方。插件内的莫比乌斯环图标取自公开图标库 lobe-icons，相关权利归原权利人所有。仓库名与插件 ID 为兼容升级而保留。
 - 本项目不包含 Claude Code 的源代码或 Claude/Anthropic 的商标素材；如相关项目有单独许可条款，请以其仓库说明为准。
 
 ## License

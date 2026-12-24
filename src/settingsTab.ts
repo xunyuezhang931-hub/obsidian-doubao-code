@@ -13,7 +13,7 @@ export class DoubaoSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("doubao-settings");
 
-    containerEl.createEl("h2", { text: "Obsidian 连接器设置" });
+    containerEl.createEl("h2", { text: "Doubaodian 设置" });
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text: "第三方连接器：通过 ACP 协议把本机的豆包 CLI 接入 Obsidian。使用前请在终端执行一次 `doubao login`。",

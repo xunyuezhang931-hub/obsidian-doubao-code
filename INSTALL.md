@@ -1,8 +1,8 @@
-# Obsidian Connector 安装指南（用户版）
+# Doubaodian 安装指南（用户版）
 
-**Obsidian Connector（Obsidian 连接器）** 是一个 Obsidian 插件：它把豆包 CLI 接进 Obsidian 侧栏，让 AI 在你的 vault（笔记库）里读文件、改笔记、执行任务。界面和 Claudian 一样克制干净，配色是豆包蓝白。
+**Doubaodian（Doubao + Obsidian，豆包 × Obsidian 连接器）** 是一个 Obsidian 插件：它把豆包 CLI 接进 Obsidian 侧栏，让 AI 在你的 vault（笔记库）里读文件、改笔记、执行任务。界面和 Claudian 一样克制干净，配色是豆包蓝白；名字也是仿 Claudian（Claude + Obsidian）的合词方式取的。
 
-> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装而保留；在 Obsidian 第三方插件列表和设置里显示的名字是 **Obsidian Connector**。
+> 仓库名 `obsidian-doubao-code` 和插件 ID `doubao-code` 为兼容已有安装而保留；在 Obsidian 第三方插件列表和设置里显示的名字是 **Doubaodian**。
 
 - 仓库：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code>
 - 最新版：<https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest>
@@ -45,7 +45,7 @@ doubao auth status --verify
 1. 打开 Obsidian → 设置 → 第三方插件 → 社区插件市场，搜索 **BRAT** 并安装、启用。
 2. 在 BRAT 的设置里点 **Add Beta plugin**（或命令面板执行 `BRAT: Add a beta plugin for testing`）。
 3. 填入仓库：`xunyuezhang931-hub/obsidian-doubao-code`，点 Add Plugin。
-4. 回到 Obsidian → 设置 → 第三方插件，启用 **Obsidian Connector**。
+4. 回到 Obsidian → 设置 → 第三方插件，启用 **Doubaodian**。
 
 BRAT 会自动从最新 Release 下载 `main.js`、`manifest.json`、`styles.css`；以后有新版 Release 时可以直接更新。
 
@@ -68,7 +68,7 @@ BRAT 会自动从最新 Release 下载 `main.js`、`manifest.json`、`styles.css
    ```
 
 3. 把三个文件放进 `.obsidian/plugins/doubao-code/`，确保和该目录下的 `data.json`（如果已有）平级。
-4. 打开或重启 Obsidian → 设置 → 第三方插件（关闭安全模式/启用社区插件）→ 启用 **Obsidian Connector**。
+4. 打开或重启 Obsidian → 设置 → 第三方插件（关闭安全模式/启用社区插件）→ 启用 **Doubaodian**。
 
 也可以直接在终端里下载（把 `VAULT` 换成你的 vault 路径）：
 
@@ -87,8 +87,8 @@ curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/la
 
 ## 第三步：打开并使用
 
-1. 点击 Obsidian 左侧工具栏的 **✨（星形）图标**，或在命令面板（⌘P / Ctrl+P）里搜索并执行 **「打开 Obsidian 连接器面板」**。
-2. 面板默认打开在右侧边栏。看到标题「Obsidian 连接器」、状态为「就绪」、输入框和发送按钮正常，就可以开始对话了。
+1. 点击 Obsidian 左侧工具栏的 **✨（星形）图标**，或在命令面板（⌘P / Ctrl+P）里搜索并执行 **「打开 Doubaodian 面板」**。
+2. 面板默认打开在右侧边栏。看到标题「Doubaodian」、状态为「就绪」、输入框和发送按钮正常，就可以开始对话了。
 3. 常用入口：
    - **对话标签栏**（标题栏下方）：像浏览器标签页一样管理多个对话。
      - 点 `+`（或右上角的新建图标）：新开一个对话标签页；如果当前标签还是空白对话，则只是聚焦输入框，不会重复新建。
@@ -106,7 +106,7 @@ curl -fLO https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/la
 
 ### 插件设置
 
-Obsidian → 设置 → 第三方插件 → Obsidian Connector：
+Obsidian → 设置 → 第三方插件 → Doubaodian：
 
 - **豆包 CLI 路径**：留空自动探测，也可以手动指定。
 - **打开面板时**：`恢复上次的标签页`（默认）或 `额外新开一个对话`。已打开的标签页及其关联笔记总会保留。
@@ -131,8 +131,8 @@ Obsidian → 设置 → 第三方插件 → Obsidian Connector：
 **标签页和草稿关了面板还会保留吗？**
 会。已打开的标签页、每个标签关联的笔记路径和未发送的草稿会保存在插件的 `data.json` 里；重开面板、重载插件或重启 Obsidian 后自动恢复。
 
-**为什么发消息后偶尔过 3.5 秒才结束？**
-豆包 CLI 2.41.1 的 ACP 纯文本回合有时不返回结束标记。插件会在 3.5 秒无新输出且没有待确认工具时自动发送取消来收尾，已生成的内容不受影响。
+**为什么以前回复做到一半就停了？现在还会吗？**
+v0.3.0 及更早版本在输出静默 3.5 秒后会自动取消回合，原本是想给不返回结束标记的回合收尾，但推理模型在两步之间经常静默思考十几到二十几秒，于是正常任务被误打断。v0.3.1 已改为由 CLI 的回合结束响应正常收尾，只在连续 10 分钟完全没有更新、且没有运行中工具和权限弹窗时才兜底取消；想提前停止请点发送按钮（变成「停止」）。升级到 v0.3.1 即可。
 
 **图片为什么不能直接作为 prompt 发给模型？**
 豆包 ACP 的 `promptCapabilities` 不支持内联图片。插件会把粘贴的图片保存到 vault 的 `.doubao-code/attachments/`，再把文件路径发进对话，AI 可以用读文件工具读取。

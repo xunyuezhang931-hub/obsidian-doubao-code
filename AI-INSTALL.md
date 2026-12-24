@@ -1,4 +1,4 @@
-# Obsidian Connector · AI 安装说明
+# Doubaodian · AI 安装说明
 
 这份文件有两部分：
 
@@ -10,7 +10,7 @@
 ## 可复制提示词
 
 ```text
-请帮我在我的电脑上安装 Obsidian 插件 Obsidian Connector（中文名「Obsidian 连接器」，仓库名 obsidian-doubao-code，插件 ID doubao-code；它是把本机豆包 CLI 通过 ACP 接入 Obsidian 的第三方连接器，类似 Claudian 连接 Claude Code 与 Obsidian）。
+请帮我在我的电脑上安装 Obsidian 插件 Doubaodian（Doubao + Obsidian 的合词名，仓库名 obsidian-doubao-code，插件 ID doubao-code；它是把本机豆包 CLI 通过 ACP 接入 Obsidian 的第三方连接器，类似 Claudian 连接 Claude Code 与 Obsidian）。
 
 仓库：https://github.com/xunyuezhang931-hub/obsidian-doubao-code
 最新 Release：https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest
@@ -25,9 +25,9 @@
    - 放到 `<我的 vault>/.obsidian/plugins/doubao-code/`，不要改动其他插件和我的笔记。
    - 检查 manifest.json 里 id 是 `doubao-code`、version 是有效版本号。
 4. 启用插件：
-   - 如果 Obsidian 正在运行，优先让我在「设置 → 第三方插件」里启用 Obsidian Connector（插件 ID 是 doubao-code），或告诉我重启 Obsidian 后启用。
+   - 如果 Obsidian 正在运行，优先让我在「设置 → 第三方插件」里启用 Doubaodian（插件 ID 是 doubao-code），或告诉我重启 Obsidian 后启用。
    - 如果 Obsidian 没运行，可以在备份 `.obsidian/community-plugins.json` 后，把 `doubao-code` 追加到该 JSON 数组里（保留原有内容），再让我打开 Obsidian。
-5. 告诉我怎么打开：左侧工具栏 ✨ 图标，或命令面板「打开 Obsidian 连接器面板」；确认面板标题是「Obsidian 连接器」、状态是「就绪」。
+5. 告诉我怎么打开：左侧工具栏 ✨ 图标，或命令面板「打开 Doubaodian 面板」；确认面板标题是「Doubaodian」、状态是「就绪」。
 6. 完成后告诉我：装到了哪个 vault、用的是哪个版本、哪些步骤已自动完成、还有哪些需要我亲手点一下。
 
 重要边界：不要格式化或删除我的笔记文件；不要覆盖其他插件；不要向我索要密码/验证码/令牌；只从官方仓库和它的 Release 下载。
@@ -39,7 +39,7 @@
 
 ### 基本信息
 
-- 显示名：**Obsidian Connector**（中文界面显示「Obsidian 连接器」）；仓库名 `obsidian-doubao-code`，插件 id：`doubao-code`，版本 `0.3.0`（以最新 Release 的 `manifest.json` 为准）。
+- 显示名：**Doubaodian**（Doubao + Obsidian 合词）；仓库名 `obsidian-doubao-code`，插件 id：`doubao-code`，版本 `0.3.1`（以最新 Release 的 `manifest.json` 为准）。
 - 这是第三方连接器，把本机豆包 CLI 通过 ACP 接入 Obsidian；仓库名和插件 id 为兼容已有安装而保留。
 - 最低 Obsidian 版本：`1.5.0`；仅支持桌面版（`isDesktopOnly: true`）。
 - Release 资产固定为三个文件：`main.js`、`manifest.json`、`styles.css`。
@@ -74,7 +74,7 @@ doubao auth status --verify || true
 
 - 安装命令：`npm install -g @bytedance/doubao-cli`（需要 Node.js/npm）。
 - 插件能自动探测：`~/.npm-global/bin/doubao`、`/opt/homebrew/bin/doubao`、`/usr/local/bin/doubao`、`~/.local/bin/doubao`、`~/bin/doubao`。
-- 如果 CLI 在非标准位置，安装完成后提醒用户在 Obsidian 设置 → Obsidian Connector → 「豆包 CLI 路径」里填入 `which doubao` 的结果。
+- 如果 CLI 在非标准位置，安装完成后提醒用户在 Obsidian 设置 → Doubaodian → 「豆包 CLI 路径」里填入 `which doubao` 的结果。
 - `doubao login` 需要用户本人在终端或浏览器完成；AI 不应代替用户登录或索要凭据。
 
 ### 3. 安装插件文件
@@ -98,7 +98,7 @@ ls -l main.js manifest.json styles.css
 
 优先级从高到低：
 
-1. 如果 Obsidian 正在运行且有命令面板：让用户在「设置 → 第三方插件」里启用 **Obsidian Connector**（插件 id 为 `doubao-code`，或关闭安全模式后启用）。
+1. 如果 Obsidian 正在运行且有命令面板：让用户在「设置 → 第三方插件」里启用 **Doubaodian**（插件 id 为 `doubao-code`，或关闭安全模式后启用）。
 2. 如果 Obsidian 正在运行但没有界面操作条件：不要热改 `community-plugins.json` 碰运气；提示用户重启 Obsidian 后启用。
 3. 如果 Obsidian 未运行：
    - 先备份 `<vault>/.obsidian/community-plugins.json`。
@@ -107,9 +107,9 @@ ls -l main.js manifest.json styles.css
 
 ### 5. 验证
 
-- 让用户点左侧工具栏 ✨ 图标，或命令面板执行「打开 Obsidian 连接器面板」。
-- 成功标志：右侧出现标题为「Obsidian 连接器」的面板；顶部状态显示「就绪」；标题栏下方有对话标签栏和 `+` 按钮；有输入框、模型下拉框（旁边可能带推理强度下拉框，取决于当前模型是否支持）和发送按钮。
-- 可以发一句「只回复两个字：你好」做快速验证（若遇到 CLI 2.41.1 的纯文本回合不返回结束标记，插件会在约 3.5 秒无输出后自动收尾，属正常现象）。
+- 让用户点左侧工具栏 ✨ 图标，或命令面板执行「打开 Doubaodian 面板」。
+- 成功标志：右侧出现标题为「Doubaodian」的面板；顶部状态显示「就绪」；标题栏下方有对话标签栏和 `+` 按钮；有输入框、模型下拉框（旁边可能带推理强度下拉框，取决于当前模型是否支持）和发送按钮。
+- 可以发一句「只回复两个字：你好」做快速验证。思考型模型（尤其推理强度 xhigh）可能会先静默二十多秒再开始输出，请耐心等待，不要因为十几秒没动静就判断卡死；回合结束会由 CLI 的响应正常触发，插件已不再在几秒后自动取消。
 - 如果提示「未找到 CLI」：检查 `which doubao` 并在插件设置里填写路径。
 - 如果无法连接：确认 `doubao --version`、`doubao auth status --verify` 正常，再重启 Obsidian。
 
