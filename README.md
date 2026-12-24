@@ -42,6 +42,12 @@ npm run build   # 类型检查 + 生产构建
 - CLI 的每个会话都会出现在豆包 App 的对话列表里（CLI 本身没有关闭这个的开关）。
 - 豆包 CLI `2.41.1` 的 ACP 纯文本回合有时不返回结束标记：插件会在 3.5 秒无新输出且没有待确认工具时自动发送 `session/cancel` 收尾（已生成的内容不受影响）。
 
+## 致谢与声明
+
+- 本项目的界面风格与侧栏交互灵感来自 [Claudian](https://github.com/YishenTu/claudian)（作者 Yishen Tu）以及 Anthropic 的 Claude Code；Doubao Code 是独立的第三方实现，与 Claude、Claudian 项目没有隶属或官方关联。
+- Doubao（豆包）是字节跳动的产品；本插件是社区作品，不代表豆包官方。
+- 本项目不包含 Claude Code 的源代码或 Claude/Anthropic 的商标素材；如相关项目有单独许可条款，请以其仓库说明为准。
+
 ## License
 
 MIT
