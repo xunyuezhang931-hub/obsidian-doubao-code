@@ -1,0 +1,926 @@
+/* Doubao Code for Obsidian — Doubao blue & white, quiet Claudian-like chrome. */
+
+body {
+  --db-blue: #1664ff;
+  --db-blue-hover: #0f55e6;
+  --db-blue-soft: #edf4ff;
+  --db-blue-line: #cfe1ff;
+  --db-blue-ring: rgba(22, 100, 255, 0.16);
+  --db-border: #e6eefc;
+  --db-hover: #f2f7ff;
+  --db-surface-2: #fafcff;
+  --db-text-faint: #8a94a6;
+}
+
+body.theme-dark {
+  --db-blue: #4b8bff;
+  --db-blue-hover: #6a9fff;
+  --db-blue-soft: rgba(75, 139, 255, 0.16);
+  --db-blue-line: rgba(75, 139, 255, 0.34);
+  --db-blue-ring: rgba(75, 139, 255, 0.2);
+  --db-border: #24334d;
+  --db-hover: rgba(75, 139, 255, 0.1);
+  --db-surface-2: rgba(255, 255, 255, 0.03);
+  --db-text-faint: #8b97ab;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.doubao-code-view {
+  padding: 0 !important;
+}
+
+.doubao-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------------ topbar */
+
+.doubao-topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--db-border);
+  flex: 0 0 auto;
+}
+
+.doubao-title {
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+.doubao-topbar-spacer {
+  flex: 1;
+}
+
+button.doubao-icon-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.doubao-icon-btn:hover {
+  background: var(--db-hover);
+  color: var(--db-blue);
+}
+
+button.doubao-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* -------------------------------------------------------------- messages */
+
+.doubao-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-behavior: smooth;
+}
+
+.doubao-row.is-user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.doubao-bubble-user {
+  background: var(--db-blue-soft);
+  border: 1px solid var(--db-blue-line);
+  color: var(--text-normal);
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  max-width: 86%;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.55;
+  font-size: 13.5px;
+}
+
+.doubao-row.is-assistant {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.doubao-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--db-blue);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.doubao-avatar svg {
+  width: 13px;
+  height: 13px;
+}
+
+.doubao-assistant-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.doubao-md {
+  font-size: 13.5px;
+  line-height: 1.65;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.doubao-md > :first-child {
+  margin-top: 0;
+}
+
+.doubao-md > :last-child {
+  margin-bottom: 0;
+}
+
+.doubao-md p {
+  margin: 0 0 0.55em;
+}
+
+.doubao-md ul,
+.doubao-md ol {
+  margin: 0.2em 0 0.55em;
+  padding-left: 1.4em;
+}
+
+.doubao-md pre {
+  margin: 0.4em 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--db-surface-2);
+  border: 1px solid var(--db-border);
+  overflow-x: auto;
+  font-size: 12px;
+}
+
+.doubao-md code {
+  font-size: 12px;
+}
+
+/* thought */
+
+.doubao-thought {
+  border-left: 2px solid var(--db-border);
+  padding-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.doubao-thought summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.doubao-thought-text {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* tool cards */
+
+.doubao-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.doubao-tool {
+  border: 1px solid var(--db-border);
+  border-radius: 8px;
+  background: var(--db-surface-2);
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.doubao-tool-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.doubao-tool-summary::-webkit-details-marker {
+  display: none;
+}
+
+.doubao-tool-status {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.doubao-tool-status.is-completed {
+  color: #16a34a;
+}
+
+.doubao-tool-status.is-failed {
+  color: #dc2626;
+}
+
+.doubao-tool-status.is-spin {
+  border: 2px solid var(--db-blue-line);
+  border-top-color: var(--db-blue);
+  animation: doubao-spin 0.8s linear infinite;
+}
+
+.doubao-tool-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doubao-tool-loc {
+  margin-left: auto;
+  color: var(--db-text-faint);
+  font-size: 11px;
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.doubao-tool-content {
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--db-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.doubao-tool-path {
+  color: var(--text-muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.doubao-tool-text {
+  margin: 0;
+  max-height: 170px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* typing dots */
+
+.doubao-typing {
+  display: flex;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.doubao-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--db-blue);
+  opacity: 0.4;
+  animation: doubao-blink 1.2s infinite ease-in-out;
+}
+
+.doubao-dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.doubao-dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes doubao-blink {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 0.9;
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes doubao-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.doubao-error {
+  color: #dc2626;
+  font-size: 12px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.06);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+/* ------------------------------------------------------------------ empty */
+
+.doubao-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 18px 36px;
+  gap: 8px;
+}
+
+.doubao-empty-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--db-blue-soft);
+  color: var(--db-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.doubao-empty-logo svg {
+  width: 22px;
+  height: 22px;
+}
+
+.doubao-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.doubao-empty-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+  max-width: 260px;
+}
+
+.doubao-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  width: 100%;
+  max-width: 260px;
+}
+
+button.doubao-suggestion {
+  border: 1px solid var(--db-border);
+  background: transparent;
+  color: var(--text-normal);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: none;
+  text-align: left;
+}
+
+button.doubao-suggestion:hover {
+  background: var(--db-blue-soft);
+  border-color: var(--db-blue-line);
+  color: var(--db-blue);
+}
+
+/* ----------------------------------------------------------------- footer */
+
+.doubao-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--db-border);
+  background: var(--background-primary);
+}
+
+.doubao-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.doubao-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.doubao-select-icon {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.doubao-select-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+select.doubao-select {
+  height: 26px;
+  max-width: 140px;
+  padding: 0 8px 0 22px;
+  border: 1px solid var(--db-border);
+  border-radius: 8px;
+  background: var(--db-surface-2);
+  color: var(--text-normal);
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: none;
+  text-overflow: ellipsis;
+  appearance: auto;
+}
+
+select.doubao-select:hover {
+  border-color: var(--db-blue-line);
+}
+
+select.doubao-select:focus {
+  outline: none;
+  border-color: var(--db-blue);
+  box-shadow: 0 0 0 2px var(--db-blue-ring);
+}
+
+.doubao-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid var(--db-border);
+  border-radius: 12px;
+  background: var(--db-surface-2);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.doubao-composer:focus-within {
+  border-color: var(--db-blue);
+  box-shadow: 0 0 0 2px var(--db-blue-ring);
+}
+
+textarea.doubao-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 30px;
+  max-height: 180px;
+  padding: 2px 0;
+  margin: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  resize: none;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-normal);
+  outline: none;
+  overflow-y: auto;
+}
+
+button.doubao-send-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--db-blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.doubao-send-btn:hover {
+  background: var(--db-blue-hover);
+}
+
+button.doubao-send-btn.is-stop {
+  background: #ef4444;
+}
+
+.doubao-status {
+  font-size: 11px;
+  color: var(--db-text-faint);
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doubao-status.is-error {
+  color: #dc2626;
+}
+
+/* ----------------------------------------------------------------- drawer */
+
+.doubao-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.26);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 15;
+}
+
+.doubao-drawer-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.doubao-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 268px;
+  max-width: 84%;
+  display: flex;
+  flex-direction: column;
+  background: var(--background-primary);
+  border-right: 1px solid var(--db-border);
+  box-shadow: 4px 0 24px rgba(22, 100, 255, 0.1);
+  transform: translateX(-104%);
+  transition: transform 0.2s ease;
+  z-index: 20;
+}
+
+.doubao-drawer.is-open {
+  transform: translateX(0);
+}
+
+.doubao-drawer-head {
+  padding: 12px 12px 8px;
+}
+
+button.doubao-new-btn {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 10px;
+  background: var(--db-blue);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.doubao-new-btn:hover {
+  background: var(--db-blue-hover);
+}
+
+.doubao-new-btn-icon {
+  display: inline-flex;
+}
+
+.doubao-new-btn-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.doubao-drawer-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px 8px;
+}
+
+button.doubao-tab {
+  flex: 1 1 0;
+  padding: 5px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.doubao-tab:hover {
+  background: var(--db-hover);
+}
+
+button.doubao-tab.is-active {
+  background: var(--db-blue-soft);
+  color: var(--db-blue);
+  font-weight: 600;
+}
+
+input.doubao-drawer-search {
+  margin: 0 12px 8px;
+  width: calc(100% - 24px);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--db-border);
+  border-radius: 8px;
+  background: var(--db-surface-2);
+  color: var(--text-normal);
+  font-size: 12px;
+  outline: none;
+}
+
+input.doubao-drawer-search:focus {
+  border-color: var(--db-blue);
+  box-shadow: 0 0 0 2px var(--db-blue-ring);
+}
+
+.doubao-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 2px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doubao-history-item {
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doubao-history-item:hover {
+  background: var(--db-hover);
+}
+
+.doubao-history-item.is-active {
+  background: var(--db-blue-soft);
+}
+
+.doubao-history-item.is-active .doubao-history-title {
+  color: var(--db-blue);
+  font-weight: 500;
+}
+
+.doubao-history-title {
+  font-size: 13px;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doubao-history-meta {
+  font-size: 11px;
+  color: var(--db-text-faint);
+}
+
+.doubao-drawer-loading,
+.doubao-drawer-empty,
+.doubao-drawer-error {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.doubao-drawer-error {
+  color: #dc2626;
+}
+
+/* ------------------------------------------------------------------ fatal */
+
+.doubao-fatal {
+  margin: auto;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--db-border);
+  border-radius: 12px;
+  background: var(--db-surface-2);
+  text-align: center;
+}
+
+.doubao-fatal-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.doubao-fatal-body {
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-word;
+  line-height: 1.55;
+}
+
+.doubao-fatal-hint {
+  font-size: 12px;
+  color: var(--db-blue);
+  line-height: 1.55;
+}
+
+/* ---------------------------------------------------------------- modals */
+
+.modal-content.doubao-permission-modal {
+  padding: 18px 20px 16px;
+}
+
+.doubao-permission-eyebrow,
+.doubao-transcript-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--db-blue);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.doubao-permission-title,
+.doubao-transcript-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.doubao-permission-detail {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: 8px;
+  border: 1px solid var(--db-border);
+  background: var(--db-surface-2);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.doubao-permission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.doubao-permission-actions button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--db-border);
+  background: transparent;
+  color: var(--text-normal);
+  box-shadow: none;
+}
+
+.doubao-permission-actions button.is-primary {
+  background: var(--db-blue);
+  border-color: var(--db-blue);
+  color: #fff;
+}
+
+.doubao-permission-actions button.is-primary:hover {
+  background: var(--db-blue-hover);
+}
+
+.doubao-permission-actions button.is-danger {
+  border-color: rgba(220, 38, 38, 0.4);
+  color: #dc2626;
+}
+
+.doubao-permission-actions button.is-secondary {
+  background: var(--db-blue-soft);
+  border-color: var(--db-blue-line);
+  color: var(--db-blue);
+}
+
+.doubao-permission-actions button.doubao-btn-plain:hover {
+  background: var(--db-hover);
+}
+
+.doubao-transcript-meta {
+  font-size: 11px;
+  color: var(--db-text-faint);
+  margin-bottom: 10px;
+}
+
+.doubao-transcript-body {
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.doubao-transcript-q {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 7px 10px;
+  border-radius: 12px 12px 3px 12px;
+  background: var(--db-blue-soft);
+  border: 1px solid var(--db-blue-line);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.doubao-transcript-a {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-normal);
+}
+
+.doubao-transcript-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px;
+}
+
+/* --------------------------------------------------------------- settings */
+
+.doubao-settings-status {
+  margin: 6px 0 18px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--db-blue-soft);
+  color: var(--db-blue);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* thin scrollbars inside the panel */
+
+.doubao-messages::-webkit-scrollbar,
+.doubao-drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.doubao-messages::-webkit-scrollbar-thumb,
+.doubao-drawer-body::-webkit-scrollbar-thumb {
+  background: var(--db-border);
+  border-radius: 3px;
+}
+
+.doubao-messages::-webkit-scrollbar-thumb:hover,
+.doubao-drawer-body::-webkit-scrollbar-thumb:hover {
+  background: var(--db-blue-line);
+}
