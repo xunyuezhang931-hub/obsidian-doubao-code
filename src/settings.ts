@@ -5,6 +5,11 @@ export interface PersistedConversationTab {
   lastFilePath: string;
   /** Unsent draft text for this tab. */
   draft: string;
+  /** Text quoted from an Obsidian note into this conversation's composer. */
+  quotedText?: string;
+  /** Source note path/name for the quoted text. */
+  quoteNotePath?: string;
+  quoteNoteName?: string;
 }
 
 export interface DoubaoCodeSettings {

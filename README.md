@@ -13,7 +13,16 @@
 - **BRAT（推荐）**：安装社区插件 BRAT 后，添加 Beta 插件 `xunyuezhang931-hub/obsidian-doubao-code`，再启用 **Doubaodian**。
 - **手动**：从 [最新 Release](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/latest) 下载 `main.js`、`manifest.json`、`styles.css`，放到 `<你的 Vault>/.obsidian/plugins/doubao-code/`，重启 Obsidian 并在第三方插件里启用。
 
-当前版本：[v0.3.1](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.3.1)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+当前版本：[v0.4.0](https://github.com/xunyuezhang931-hub/obsidian-doubao-code/releases/tag/v0.4.0)。前置条件：桌面版 Obsidian（≥ 1.5.0），以及已登录的豆包 CLI（`npm install -g @bytedance/doubao-cli`，然后 `doubao login`）。
+
+### v0.4.0 更新
+
+- **多个对话真正并行**：每个标签页独立维护自己的会话、流式消息和「发送 / 停止」状态；一个标签正在思考或跑工具时，可以切到其他标签继续提问或新建对话，后台标签跑完会弹出提示，标签上显示蓝点表示该对话仍在回复中。
+- **划词浮动工具条**：在笔记里用鼠标选中一段文字，会弹出 Doubaodian 专属小工具条（莫比乌斯环 +「引用 / 解释 / 出题」）：
+  - **引用**：把选中内容作为引用卡片放进右侧当前对话输入框，可以继续补充自己的问题再发送；引用卡片会标注来源笔记。
+  - **解释 / 出题**：一键把引用内容和对应提示词发给 AI——「解释」会讲清含义、关键概念和逻辑（重点），「出题」先只出题、不直接给答案。
+  - 引用卡片上还可以点「解释 / 出题 / 总结」，或点 × 取消引用。
+- **引用按标签保存**：引用内容和草稿一样属于当前标签页，切换标签不会串；发送或取消引用后自动清空。
 
 ### v0.3.1 更新
 
@@ -34,8 +43,9 @@
 
 ## 特性
 
-- **多对话标签页**：顶部标签栏同时管理多个对话；历史抽屉里点击某个对话，会在新标签页打开（已打开则直接切过去）。
+- **多对话标签页与并行运行**：顶部标签栏同时管理多个对话，多个标签可以同时运行、各自流式输出；历史抽屉里点击某个对话，会在新标签页打开（已打开则直接切过去）。
 - **标签与笔记联动**：切换标签自动切回该对话上次使用的 Obsidian 笔记；编辑笔记时 `file-open` 事件会实时更新当前标签的关联文件。
+- **划词工具条与引用卡片**：在笔记中选中文字后弹出 Doubaodian 专属浮动工具条，可一键引用到对话框、让 AI 解释或出题；引用后输入框上方显示来源笔记与「解释 / 出题 / 总结」按钮。
 - **ACP 原生接入**：`doubao acp serve`，双向 JSON-RPC，流式输出（消息 + 思考过程 + 工具调用卡片）。
 - **模型与推理强度**：动态读取豆包 ACP 会话的 `configOptions`，在下拉框里切换模型（Auto / 豆包 2.2 Turbo / DeepSeek / Kimi / Qwen / GLM … 以账号实际可用为准）和该模型支持的推理强度档位；设置里可设默认模型、默认推理强度。
 - **权限模式**：总是询问 / 风险时询问 / 仅规划 / 全部允许，可随时切换；每次 `session/request_permission` 都有中文确认弹窗。
@@ -64,6 +74,8 @@ npm run build   # 类型检查 + 生产构建
 - 回合结束以 CLI 返回的 `session/prompt` 响应为准；如果 CLI 异常地一直不返回，插件会在连续 10 分钟完全静默且没有运行中工具/权限弹窗时取消兜底（v0.3.0 及更早版本是 3.5 秒，会误伤长思考，已在 v0.3.1 修复）。
 - 豆包 CLI 的 ACP `configOptions` 没有暴露模型的上下文窗口长度，所以模型栏只能显示模型与推理强度，无法显示/设置上下文上限。
 - 历史抽屉暂未实现本地置顶与项目分组（CLI 不提供对应能力，需要插件自己维护本地数据）。
+- **语音对话暂未内置**：豆包 CLI 目前没有语音接口，ACP 的 `promptCapabilities` 也不支持音频流；后续若做，可行路线是本地朗读（TTS）、系统语音输入或外部 ASR/TTS 服务，而不是直接走 ACP。
+- 划词工具条只在 Obsidian 桌面窗口的 Markdown 笔记中生效，选中内容会按原文（Markdown 源码）引用。
 
 ## 命名与致谢
 

@@ -61,6 +61,49 @@ interface ConversationTab extends PersistedConversationTab {
   currentModeId: string;
   /** Whether messages/config have been loaded from ACP in this runtime. */
   loaded: boolean;
+  /** This tab's turn is currently running (parallel across tabs). */
+  busy: boolean;
+  /** Assistant message receiving chunks during an active turn in this tab. */
+  currentAssistant: UiMessage | null;
+  /** Required quote state (mirrors optional persisted fields). */
+  quotedText: string;
+  quoteNotePath: string;
+  quoteNoteName: string;
+}
+
+export type QuoteQuickAction = "explain" | "quiz" | "summary";
+
+export interface QuotePayload {
+  text: string;
+  notePath?: string;
+  noteName?: string;
+}
+
+const QUOTE_ACTION_PROMPTS: Record<QuoteQuickAction, string> = {
+  explain:
+    "请解释下面这段内容：讲清楚它的含义、关键概念和上下逻辑；如果有公式或术语，请拆开说明，必要时用一个例子帮助理解。",
+  quiz:
+    "请根据下面这段内容出 3 道相关的练习题，由易到难，先只出题、不要给答案；等我作答后再帮我批改和讲解。",
+  summary: "请用简洁的要点总结下面这段内容，保留关键结论和必要细节。",
+};
+
+function quoteMarkdown(text: string): string {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((line) => (line.trim() ? `> ${line}` : ">"))
+    .join("\n");
+}
+
+function buildPromptWithQuote(
+  instruction: string,
+  quote: { quotedText?: string; quoteNotePath?: string; quoteNoteName?: string }
+): string {
+  const quoted = (quote.quotedText || "").trim();
+  if (!quoted) return instruction;
+  const source = quote.quoteNotePath || quote.quoteNoteName || "";
+  const sourceLine = source ? `（引用自 Obsidian 笔记：${source}）\n` : "";
+  return `${instruction}\n\n${sourceLine}${quoteMarkdown(quoted)}`;
 }
 
 interface ModelOption {
@@ -313,11 +356,16 @@ export class DoubaoView extends ItemView {
   private client: AcpClient | null = null;
   private sessionId: string | null = null;
   private messages: UiMessage[] = [];
-  private currentAssistant: UiMessage | null = null;
-  private replaying = false;
-  private busy = false;
   private initializing = false;
   private closing = false;
+  /** Sessions whose `session/load` replay is in progress. */
+  private replayingSessions = new Set<string>();
+  /** setTimeout handles for the per-session silence guard. */
+  private idleTimers = new Map<string, number>();
+  /** Number of open permission dialogs per session. */
+  private permissionPending = new Map<string, number>();
+  /** Resolves when the initial session restore / creation has finished. */
+  private readyPromise: Promise<void> | null = null;
 
   private rootEl!: HTMLElement;
   private tabsListEl!: HTMLElement;
@@ -338,6 +386,10 @@ export class DoubaoView extends ItemView {
   private tabAcp!: HTMLButtonElement;
   private tabApp!: HTMLButtonElement;
 
+  private quoteBarEl!: HTMLElement;
+  private quoteSourceEl!: HTMLElement;
+  private quotePreviewEl!: HTMLElement;
+
   private drawerOpen = false;
   private drawerTab: "acp" | "app" = "acp";
   private acpSessions: AcpSessionInfo[] = [];
@@ -352,8 +404,6 @@ export class DoubaoView extends ItemView {
   private currentModeId = "";
 
   private renderScheduled = false;
-  private idleTimer: number | null = null;
-  private permissionOpen = false;
   private fileOpenRef: any = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: DoubaoCodePlugin) {
@@ -389,8 +439,8 @@ export class DoubaoView extends ItemView {
     this.tabs = [];
     this.messages = [];
     this.sessionId = null;
-    this.currentAssistant = null;
-    this.busy = false;
+    this.replayingSessions.clear();
+    this.permissionPending.clear();
     this.initializing = false;
     this.contentEl.empty();
     this.contentEl.addClass("doubao-code-view");
@@ -407,12 +457,12 @@ export class DoubaoView extends ItemView {
         this.schedulePersistTabs();
       }
     });
-    void this.initSession();
+    this.readyPromise = this.initSession();
   }
 
   async onClose(): Promise<void> {
     this.closing = true;
-    this.clearIdleTimer();
+    this.clearAllIdleTimers();
     this.clearTabPersistTimer();
     this.saveActiveTabSnapshot();
     this.writeTabsToSettings();
@@ -501,6 +551,36 @@ export class DoubaoView extends ItemView {
     // Composer area
     const footer = this.rootEl.createDiv({ cls: "doubao-footer" });
 
+    // Quoted note selection card + quick actions (shown after quoting text into this tab)
+    this.quoteBarEl = footer.createDiv({ cls: "doubao-quote-bar is-hidden" });
+    const quoteHead = this.quoteBarEl.createDiv({ cls: "doubao-quote-head" });
+    const quoteIcon = quoteHead.createSpan({ cls: "doubao-quote-icon" });
+    setIcon(quoteIcon, "quote");
+    this.quoteSourceEl = quoteHead.createSpan({ cls: "doubao-quote-source" });
+    const quoteRemove = quoteHead.createEl("button", {
+      cls: "doubao-quote-remove",
+      attr: { type: "button", "aria-label": "取消引用", title: "取消引用" },
+    });
+    setIcon(quoteRemove, "x");
+    quoteRemove.onclick = () => void this.clearActiveQuote();
+    this.quotePreviewEl = this.quoteBarEl.createDiv({ cls: "doubao-quote-preview" });
+    const quoteActions = this.quoteBarEl.createDiv({ cls: "doubao-quote-actions" });
+    const actions: { id: QuoteQuickAction; label: string; icon: string; tip: string }[] = [
+      { id: "explain", label: "解释", icon: "book-open", tip: "让 AI 解释这段内容" },
+      { id: "quiz", label: "出题", icon: "list-checks", tip: "根据这段内容出几道练习题" },
+      { id: "summary", label: "总结", icon: "file-text", tip: "总结这段内容" },
+    ];
+    for (const action of actions) {
+      const btn = quoteActions.createEl("button", {
+        cls: "doubao-quote-action" + (action.id === "explain" ? " is-primary" : ""),
+        attr: { type: "button", title: action.tip },
+      });
+      const ic = btn.createSpan({ cls: "doubao-quote-action-icon" });
+      setIcon(ic, action.icon);
+      btn.createSpan({ text: action.label });
+      btn.onclick = () => void this.sendQuoteAction(action.id);
+    }
+
     const controls = footer.createDiv({ cls: "doubao-controls" });
     this.modelWrap = controls.createDiv({ cls: "doubao-select-wrap" });
     const modelIcon = this.modelWrap.createSpan({ cls: "doubao-select-icon" });
@@ -584,8 +664,15 @@ export class DoubaoView extends ItemView {
         },
         onExit: (code) => {
           if (!this.closing) {
-            this.busy = false;
+            for (const tab of this.tabs) {
+              tab.busy = false;
+              tab.currentAssistant = null;
+              for (const m of tab.messages) m.done = true;
+            }
+            this.clearAllIdleTimers();
             this.updateSendButton();
+            this.renderTabs();
+            if (this.messagesEl) this.renderNow();
             this.setStatus(`CLI 已退出（${code ?? "?"}）`, true);
           }
         },
@@ -608,17 +695,31 @@ export class DoubaoView extends ItemView {
       title: init.title ?? "",
       lastFilePath: init.lastFilePath ?? "",
       draft: init.draft ?? "",
+      quotedText: init.quotedText ?? "",
+      quoteNotePath: init.quoteNotePath ?? "",
+      quoteNoteName: init.quoteNoteName ?? "",
       messages: init.messages ?? [],
       configOptions: init.configOptions ?? [],
       modeOptions: init.modeOptions ?? [],
       currentModeId: init.currentModeId ?? "",
       loaded: init.loaded ?? false,
+      busy: init.busy ?? false,
+      currentAssistant: init.currentAssistant ?? null,
     };
   }
 
   private currentTab(): ConversationTab | null {
     if (!this.sessionId) return null;
     return this.tabs.find((t) => t.sessionId === this.sessionId) ?? null;
+  }
+
+  private tabBySession(sessionId?: string | null): ConversationTab | null {
+    if (!sessionId) return null;
+    return this.tabs.find((t) => t.sessionId === sessionId) ?? null;
+  }
+
+  private isActiveBusy(): boolean {
+    return !!this.currentTab()?.busy;
   }
 
   private currentNotePath(): string {
@@ -657,6 +758,9 @@ export class DoubaoView extends ItemView {
       title: t.title,
       lastFilePath: t.lastFilePath,
       draft: t.draft,
+      quotedText: t.quotedText || undefined,
+      quoteNotePath: t.quoteNotePath || undefined,
+      quoteNoteName: t.quoteNoteName || undefined,
     }));
     this.settings.activeTabId = active?.sessionId ?? "";
     if (active) this.settings.lastSessionId = active.sessionId;
@@ -698,6 +802,9 @@ export class DoubaoView extends ItemView {
             title: t.title ?? "",
             lastFilePath: t.lastFilePath ?? "",
             draft: t.draft ?? "",
+            quotedText: t.quotedText ?? "",
+            quoteNotePath: t.quoteNotePath ?? "",
+            quoteNoteName: t.quoteNoteName ?? "",
             loaded: false,
           })
         );
@@ -752,10 +859,6 @@ export class DoubaoView extends ItemView {
     this.configOptions = tab.configOptions;
     this.modeOptions = tab.modeOptions;
     this.currentModeId = tab.currentModeId;
-    this.currentAssistant = null;
-    this.busy = false;
-    this.replaying = false;
-    this.permissionOpen = false;
     if (this.textareaEl) {
       this.textareaEl.value = tab.draft || "";
       this.autoGrowTextarea();
@@ -763,6 +866,7 @@ export class DoubaoView extends ItemView {
     this.renderModelSelect();
     this.renderEffortSelect();
     this.renderModeSelect();
+    this.renderQuoteBar();
     this.updateSendButton();
     this.renderTabs();
     this.renderNow();
@@ -771,7 +875,7 @@ export class DoubaoView extends ItemView {
   private async loadTabSession(tab: ConversationTab): Promise<void> {
     const client = await this.ensureStarted();
     this.restoreTabState(tab);
-    this.replaying = true;
+    this.replayingSessions.add(tab.sessionId);
     this.configOptions = [];
     this.modeOptions = [];
     this.currentModeId = "";
@@ -780,15 +884,17 @@ export class DoubaoView extends ItemView {
       const res = await client.loadSession(tab.sessionId, this.getVaultPath());
       this.applySessionState(res);
       if (res?.title && !tab.title) tab.title = res.title;
-      for (const m of this.messages) m.done = true;
+      for (const m of tab.messages) m.done = true;
       tab.loaded = true;
-      this.saveActiveTabSnapshot();
-      this.setStatus("就绪");
-      this.renderTabs();
-      this.renderNow();
+      if (tab.sessionId === this.sessionId) {
+        this.saveActiveTabSnapshot();
+        this.setStatus("就绪");
+        this.renderTabs();
+        this.renderNow();
+      }
       await this.persistTabsNow();
     } finally {
-      this.replaying = false;
+      this.replayingSessions.delete(tab.sessionId);
     }
   }
 
@@ -798,10 +904,6 @@ export class DoubaoView extends ItemView {
   ): Promise<void> {
     if (!opts.initial && tab.sessionId === this.sessionId) {
       if (opts.closeDrawer) await this.toggleDrawer(false);
-      return;
-    }
-    if (!opts.initial && this.busy) {
-      new Notice("请先停止当前任务");
       return;
     }
     const prev = this.currentTab();
@@ -814,13 +916,13 @@ export class DoubaoView extends ItemView {
 
     if (tab.loaded) {
       this.restoreTabState(tab);
-      this.setStatus("就绪");
+      this.setStatus(tab.busy ? "正在思考…" : "就绪");
       await this.persistTabsNow();
     } else {
       try {
         await this.loadTabSession(tab);
       } catch (err) {
-        this.replaying = false;
+        this.replayingSessions.delete(tab.sessionId);
         if (prev && prevSessionId) {
           this.restoreTabState(prev);
         }
@@ -836,7 +938,7 @@ export class DoubaoView extends ItemView {
       }
     }
     if (opts.closeDrawer) await this.toggleDrawer(false);
-    if (!this.busy && this.textareaEl) {
+    if (!tab.busy && this.textareaEl) {
       try {
         this.textareaEl.focus({ preventScroll: true });
       } catch {
@@ -889,13 +991,11 @@ export class DoubaoView extends ItemView {
     this.configOptions = tab.configOptions;
     this.modeOptions = tab.modeOptions;
     this.currentModeId = tab.currentModeId;
-    this.currentAssistant = null;
-    this.busy = false;
-    this.replaying = false;
     if (this.textareaEl) {
       this.textareaEl.value = "";
       this.autoGrowTextarea();
     }
+    this.renderQuoteBar();
     this.renderTabs();
     this.renderModelSelect();
     this.renderEffortSelect();
@@ -1090,38 +1190,143 @@ export class DoubaoView extends ItemView {
 
   // ---------------------------------------------------------------- Messaging
 
+  private async waitUntilReady(): Promise<void> {
+    if (this.sessionId && this.client?.isRunning) return;
+    try {
+      await this.readyPromise;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Called by the floating selection toolbar to quote text into the active chat. */
+  async addQuote(payload: QuotePayload): Promise<void> {
+    await this.waitUntilReady();
+    const tab = this.currentTab();
+    if (!tab) return;
+    const text = (payload.text || "").trim();
+    if (!text) return;
+    tab.quotedText = text;
+    tab.quoteNotePath = payload.notePath || "";
+    tab.quoteNoteName = payload.noteName || "";
+    if (tab.sessionId === this.sessionId) {
+      this.renderQuoteBar();
+      try {
+        this.textareaEl?.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
+    }
+    await this.persistTabsNow();
+  }
+
+  /** Quote (optionally) and immediately run a quick action such as explain / quiz. */
+  async applyQuoteAction(action: QuoteQuickAction, payload?: QuotePayload): Promise<void> {
+    if (payload) await this.addQuote(payload);
+    await this.sendQuoteAction(action);
+  }
+
+  private async clearActiveQuote(): Promise<void> {
+    const tab = this.currentTab();
+    if (!tab) return;
+    tab.quotedText = "";
+    tab.quoteNotePath = "";
+    tab.quoteNoteName = "";
+    this.renderQuoteBar();
+    await this.persistTabsNow();
+  }
+
+  private renderQuoteBar(): void {
+    if (!this.quoteBarEl) return;
+    const tab = this.currentTab();
+    const quoted = (tab?.quotedText || "").trim();
+    if (!tab || !quoted) {
+      this.quoteBarEl.addClass("is-hidden");
+      return;
+    }
+    this.quoteBarEl.removeClass("is-hidden");
+    const source =
+      tab.quoteNoteName || (tab.quoteNotePath ? basename(tab.quoteNotePath) : "") || "当前笔记";
+    this.quoteSourceEl.setText(`已引用 · ${source}`);
+    const flat = quoted.replace(/\s+/g, " ").trim();
+    this.quotePreviewEl.setText(flat.length > 140 ? flat.slice(0, 140) + "…" : flat);
+    this.quotePreviewEl.setAttr("title", flat);
+  }
+
   private async onSend(): Promise<void> {
-    if (this.busy) {
-      if (this.sessionId && this.client) {
-        this.client.cancel(this.sessionId);
+    const tab = this.currentTab();
+    if (tab?.busy) {
+      if (this.client) {
+        this.client.cancel(tab.sessionId);
         this.setStatus("正在停止…");
       }
       return;
     }
-    const text = this.textareaEl.value.trim();
-    if (!text) return;
-    if (!this.sessionId) {
-      await this.initSession();
+    const typed = this.textareaEl.value.trim();
+    const hasQuote = !!(tab?.quotedText || "").trim();
+    if (!typed && !hasQuote) return;
+    const instruction = typed || "请解释一下这段内容。";
+    const promptText = tab ? buildPromptWithQuote(instruction, tab) : instruction;
+    if (this.textareaEl) {
+      this.textareaEl.value = "";
+      this.autoGrowTextarea();
     }
+    if (tab) {
+      tab.draft = "";
+      tab.lastFilePath = this.currentNotePath() || tab.lastFilePath;
+      tab.quotedText = "";
+      tab.quoteNotePath = "";
+      tab.quoteNoteName = "";
+      this.renderQuoteBar();
+    }
+    await this.sendPromptText(promptText);
+  }
+
+  private async sendQuoteAction(action: QuoteQuickAction): Promise<void> {
+    const tab = this.currentTab();
+    if (!tab) return;
+    if (!(tab.quotedText || "").trim()) return;
+    if (tab.busy) {
+      new Notice("当前对话正在回复中，请等它完成或先点「停止」");
+      return;
+    }
+    if (!this.sessionId) await this.waitUntilReady();
+    const active = this.currentTab();
+    if (!active) return;
+    const extra = this.textareaEl?.value.trim() || "";
+    let instruction = QUOTE_ACTION_PROMPTS[action];
+    if (extra) instruction += `\n\n补充要求：${extra}`;
+    const promptText = buildPromptWithQuote(instruction, active);
+    if (this.textareaEl) {
+      this.textareaEl.value = "";
+      this.autoGrowTextarea();
+    }
+    active.draft = "";
+    active.lastFilePath = this.currentNotePath() || active.lastFilePath;
+    active.quotedText = "";
+    active.quoteNotePath = "";
+    active.quoteNoteName = "";
+    this.renderQuoteBar();
+    await this.sendPromptText(promptText);
+  }
+
+  private async sendPromptText(promptText: string): Promise<void> {
+    if (!this.sessionId) await this.initSession();
+    const tab = this.currentTab();
     const client = this.client;
-    let sessionId = this.sessionId;
-    if (!client || !sessionId) {
+    const sessionId = tab?.sessionId;
+    if (!client || !tab || !sessionId) {
       new Notice("尚未连接 CLI");
       return;
     }
-
-    this.textareaEl.value = "";
-    this.autoGrowTextarea();
-    const activeTab = this.currentTab();
-    if (activeTab) {
-      activeTab.draft = "";
-      activeTab.lastFilePath = this.currentNotePath() || activeTab.lastFilePath;
+    if (tab.busy) {
+      new Notice("当前对话正在回复中");
+      return;
     }
-
     const userMsg: UiMessage = {
       id: "u-" + Date.now(),
       role: "user",
-      text,
+      text: promptText,
       thoughts: "",
       tools: [],
       done: true,
@@ -1134,72 +1339,110 @@ export class DoubaoView extends ItemView {
       tools: [],
       done: false,
     };
-    this.messages.push(userMsg, assistantMsg);
-    this.currentAssistant = assistantMsg;
-    this.busy = true;
-    this.clearIdleTimer();
-    this.updateSendButton();
-    this.setStatus("正在思考…");
-    this.renderNow();
+    tab.messages.push(userMsg, assistantMsg);
+    tab.currentAssistant = assistantMsg;
+    tab.busy = true;
+    this.clearIdleTimer(sessionId);
+    if (tab.sessionId === this.sessionId) {
+      this.messages = tab.messages;
+      this.updateSendButton();
+      this.setStatus("正在思考…");
+      this.renderNow();
+    }
+    this.renderTabs();
 
     try {
-      const res = await client.prompt(sessionId, text);
+      const res = await client.prompt(sessionId, promptText);
       assistantMsg.done = true;
       if (res?.stopReason === "cancelled" && !assistantMsg.text) {
         assistantMsg.text = "（已停止）";
       }
-      this.setStatus("就绪");
+      if (tab.sessionId === this.sessionId) {
+        this.setStatus("就绪");
+      }
     } catch (err) {
       assistantMsg.done = true;
       assistantMsg.error = errorMessage(err);
-      this.setStatus("出错了", true);
+      if (tab.sessionId === this.sessionId) {
+        this.setStatus("出错了", true);
+      }
     } finally {
-      this.busy = false;
-      this.currentAssistant = null;
-      this.clearIdleTimer();
-      this.updateSendButton();
-      this.saveActiveTabSnapshot();
-      this.renderTabs();
-      this.renderNow();
-      void this.persistTabsNow();
-      void this.refreshTabTitles();
+      assistantMsg.done = true;
+      tab.busy = false;
+      if (tab.currentAssistant === assistantMsg) tab.currentAssistant = null;
+      this.clearIdleTimer(sessionId);
+      const stillOpen = !!this.tabBySession(sessionId);
+      if (stillOpen) {
+        if (tab.sessionId === this.sessionId) {
+          this.saveActiveTabSnapshot();
+          this.updateSendButton();
+          this.renderTabs();
+          this.renderNow();
+        } else {
+          new Notice(
+            assistantMsg.error
+              ? `「${this.displayTabTitle(tab)}」出错了`
+              : `「${this.displayTabTitle(tab)}」回复完成`
+          );
+          this.renderTabs();
+        }
+        void this.persistTabsNow();
+        void this.refreshTabTitles();
+      } else if (this.sessionId) {
+        this.updateSendButton();
+        this.renderTabs();
+      }
     }
   }
 
   /**
    * 兜底看门狗：正常回合由 session/prompt 的响应（stopReason）来收尾，不依赖静默超时。
-   * 推理模型（尤其 effort=xhigh）在两步之间可能静默思考几十秒，工具调用期间也可能
-   * 长时间没有新通知，所以这里只在「连续 10 分钟没有任何会话更新」且「没有正在运行
-   * 的工具、没有待确认权限弹窗」时才取消回合，避免把正常任务拦腰截断。
+   * 按会话独立计时；只有「连续 10 分钟没有任何会话更新」且「没有正在运行的工具、
+   * 没有待确认权限弹窗」时才取消该会话。
    */
-  private armIdleTimer(): void {
-    this.clearIdleTimer();
-    if (!this.busy || this.closing) return;
-    this.idleTimer = window.setTimeout(() => {
-      this.idleTimer = null;
-      this.maybeFinishTurn();
+  private armIdleTimer(sessionId?: string | null): void {
+    const sid = sessionId || this.sessionId;
+    if (!sid) return;
+    this.clearIdleTimer(sid);
+    const tab = this.tabBySession(sid);
+    if (!tab?.busy || this.closing) return;
+    const timer = window.setTimeout(() => {
+      this.idleTimers.delete(sid);
+      this.maybeFinishTurn(sid);
     }, TURN_SILENCE_GUARD_MS);
+    this.idleTimers.set(sid, timer);
   }
 
-  private clearIdleTimer(): void {
-    if (this.idleTimer !== null) {
-      window.clearTimeout(this.idleTimer);
-      this.idleTimer = null;
+  private clearIdleTimer(sessionId?: string | null): void {
+    if (sessionId) {
+      const timer = this.idleTimers.get(sessionId);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        this.idleTimers.delete(sessionId);
+      }
+      return;
     }
+    this.clearAllIdleTimers();
   }
 
-  private maybeFinishTurn(): void {
-    if (!this.busy || !this.client || !this.sessionId) return;
-    if (this.permissionOpen) return;
-    const msg = this.currentAssistant;
+  private clearAllIdleTimers(): void {
+    for (const timer of this.idleTimers.values()) window.clearTimeout(timer);
+    this.idleTimers.clear();
+  }
+
+  private maybeFinishTurn(sessionId: string): void {
+    const tab = this.tabBySession(sessionId);
+    if (!this.client || !tab?.busy) return;
+    if ((this.permissionPending.get(sessionId) ?? 0) > 0) return;
+    const msg = tab.currentAssistant;
     if (msg) {
       const running = msg.tools.some(
         (t) => t.status !== "completed" && t.status !== "failed"
       );
       if (running) return;
     }
-    console.warn("[doubao-code] 回合长时间无响应，发送 session/cancel 兜底");
-    this.client.cancel(this.sessionId);
+    console.warn(`[doubao-code] 会话 ${sessionId.slice(0, 8)} 长时间无响应，发送 session/cancel 兜底`);
+    this.client.cancel(sessionId);
   }
 
   private autoGrowTextarea(): void {
@@ -1210,8 +1453,9 @@ export class DoubaoView extends ItemView {
 
   private updateSendButton(): void {
     if (!this.sendBtn) return;
-    this.sendBtn.setText(this.busy ? "停止" : "发送");
-    this.sendBtn.toggleClass("is-stop", this.busy);
+    const busy = this.isActiveBusy();
+    this.sendBtn.setText(busy ? "停止" : "发送");
+    this.sendBtn.toggleClass("is-stop", busy);
   }
 
   private setStatus(text: string, isError = false): void {
@@ -1267,48 +1511,53 @@ export class DoubaoView extends ItemView {
 
   private handleNotification(method: string, params: any): void {
     if (method !== "session/update") return;
+    const sessionId = typeof params?.sessionId === "string" ? params.sessionId : "";
+    const tab = this.tabBySession(sessionId);
+    if (!tab) return;
     const update = params?.update;
     if (!update) return;
-    if (this.busy) this.armIdleTimer();
+    if (tab.busy) this.armIdleTimer(sessionId);
+    const replaying = this.replayingSessions.has(sessionId);
+    const isActive = tab.sessionId === this.sessionId;
     const kind = update.sessionUpdate;
 
     if (kind === "user_message_chunk") {
-      if (!this.replaying) return;
+      if (!replaying) return;
       const text = update.content?.type === "text" ? update.content.text ?? "" : "";
       if (!text) return;
-      const id = "r-u-" + (update.messageId ?? this.messages.length);
-      let msg = this.messages.find((m) => m.id === id);
+      const id = "r-u-" + (update.messageId ?? tab.messages.length);
+      let msg = tab.messages.find((m) => m.id === id);
       if (!msg) {
         msg = { id, role: "user", text: "", thoughts: "", tools: [], done: true };
-        this.messages.push(msg);
+        tab.messages.push(msg);
       }
       msg.text += text;
-      this.scheduleRender();
+      if (isActive) this.scheduleRender();
       return;
     }
 
     if (kind === "agent_message_chunk") {
       const text = update.content?.type === "text" ? update.content.text ?? "" : "";
       if (!text) return;
-      const msg = this.getAssistantForChunk(update.messageId);
+      const msg = this.getAssistantForChunk(tab, update.messageId, replaying);
       if (!msg) return;
       msg.text += text;
-      this.scheduleRender();
+      if (isActive) this.scheduleRender();
       return;
     }
 
     if (kind === "agent_thought_chunk") {
       const text = update.content?.type === "text" ? update.content.text ?? "" : "";
       if (!text) return;
-      const msg = this.getAssistantForChunk(update.messageId);
+      const msg = this.getAssistantForChunk(tab, update.messageId, replaying);
       if (!msg) return;
       msg.thoughts += text;
-      this.scheduleRender();
+      if (isActive) this.scheduleRender();
       return;
     }
 
     if (kind === "tool_call" || kind === "tool_call_update") {
-      const msg = this.replaying ? this.getLastAssistant() : this.currentAssistant;
+      const msg = replaying ? this.getLastAssistantFrom(tab.messages) : tab.currentAssistant;
       if (!msg) return;
       const id = update.toolCallId ?? "tool-" + Date.now();
       let tool = msg.tools.find((t) => t.id === id);
@@ -1326,17 +1575,19 @@ export class DoubaoView extends ItemView {
       }
       const contentText = extractToolText(update.content);
       if (contentText) tool.text = contentText;
-      this.scheduleRender();
+      if (isActive) this.scheduleRender();
       return;
     }
   }
 
-  private getAssistantForChunk(messageId?: string): UiMessage | null {
-    if (!this.replaying && this.currentAssistant) return this.currentAssistant;
-    const id = this.replaying
-      ? "r-a-" + (messageId ?? "main")
-      : "a-" + (messageId ?? Date.now());
-    let msg = this.messages.find((m) => m.id === id && m.role === "assistant");
+  private getAssistantForChunk(
+    tab: ConversationTab,
+    messageId: string | undefined,
+    replaying: boolean
+  ): UiMessage | null {
+    if (!replaying && tab.currentAssistant) return tab.currentAssistant;
+    const id = replaying ? "r-a-" + (messageId ?? "main") : "a-" + (messageId ?? Date.now());
+    let msg = tab.messages.find((m) => m.id === id && m.role === "assistant");
     if (!msg) {
       msg = {
         id,
@@ -1344,22 +1595,23 @@ export class DoubaoView extends ItemView {
         text: "",
         thoughts: "",
         tools: [],
-        done: this.replaying,
+        done: replaying,
       };
-      this.messages.push(msg);
+      tab.messages.push(msg);
     }
     return msg;
   }
 
-  private getLastAssistant(): UiMessage | null {
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      if (this.messages[i].role === "assistant") return this.messages[i];
+  private getLastAssistantFrom(messages: UiMessage[]): UiMessage | null {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "assistant") return messages[i];
     }
     return null;
   }
 
   private async handleAgentRequest(method: string, params: any): Promise<any> {
     if (method === "session/request_permission") {
+      const sessionId = typeof params?.sessionId === "string" ? params.sessionId : "";
       const toolCall = params?.toolCall ?? {};
       const options: { optionId: string; name?: string; kind?: string }[] = Array.isArray(
         params?.options
@@ -1376,19 +1628,25 @@ export class DoubaoView extends ItemView {
         }
         if (detail.length > 4000) detail = detail.slice(0, 4000) + "\n…";
       }
-      this.permissionOpen = true;
+      this.permissionPending.set(sessionId, (this.permissionPending.get(sessionId) ?? 0) + 1);
       const optionId = await new Promise<string | null>((resolve) => {
+        const tab = this.tabBySession(sessionId);
+        const prefix =
+          tab && tab.sessionId !== this.sessionId ? `「${this.displayTabTitle(tab)}」` : "";
         const modal = new PermissionModal(
           this.app,
-          toolCall.title ?? "工具调用",
+          prefix + (toolCall.title ?? "工具调用"),
           detail,
           options,
           resolve
         );
         modal.open();
       });
-      this.permissionOpen = false;
-      if (this.busy) this.armIdleTimer();
+      const left = (this.permissionPending.get(sessionId) ?? 1) - 1;
+      if (left > 0) this.permissionPending.set(sessionId, left);
+      else this.permissionPending.delete(sessionId);
+      const tab = this.tabBySession(sessionId);
+      if (tab?.busy) this.armIdleTimer(sessionId);
       if (!optionId) return { outcome: { outcome: "cancelled" } };
       return { outcome: { outcome: "selected", optionId } };
     }
@@ -1404,9 +1662,17 @@ export class DoubaoView extends ItemView {
       const active = tab.sessionId === this.sessionId;
       const title = this.displayTabTitle(tab);
       const el = this.tabsListEl.createDiv({
-        cls: "doubao-conv-tab" + (active ? " is-active" : ""),
-        attr: { title, role: "tab", "aria-selected": active ? "true" : "false" },
+        cls:
+          "doubao-conv-tab" +
+          (active ? " is-active" : "") +
+          (tab.busy ? " is-running" : ""),
+        attr: {
+          title: tab.busy ? `${title} · 回复中…` : title,
+          role: "tab",
+          "aria-selected": active ? "true" : "false",
+        },
       });
+      if (tab.busy) el.createSpan({ cls: "doubao-conv-tab-busy", attr: { "aria-label": "回复中" } });
       el.createSpan({ cls: "doubao-conv-tab-title", text: title });
       const closeBtn = el.createEl("button", {
         cls: "doubao-conv-tab-close",
@@ -1703,8 +1969,8 @@ export class DoubaoView extends ItemView {
     const idx = this.tabs.findIndex((t) => t.sessionId === sessionId);
     if (idx < 0) return;
     const closing = this.tabs[idx];
-    if (closing.sessionId === this.sessionId && this.busy) {
-      new Notice("请先停止当前任务");
+    if (closing.busy) {
+      new Notice("这个对话正在回复中，请先停止再关闭");
       return;
     }
     const wasActive = closing.sessionId === this.sessionId;
@@ -1712,7 +1978,6 @@ export class DoubaoView extends ItemView {
       this.saveActiveTabSnapshot();
       this.sessionId = null;
       this.messages = [];
-      this.currentAssistant = null;
       this.configOptions = [];
       this.modeOptions = [];
       this.currentModeId = "";
@@ -1789,8 +2054,9 @@ export class DoubaoView extends ItemView {
   }
 
   private promptDeleteSession(s: AcpSessionInfo): void {
-    if (s.sessionId === this.sessionId && this.busy) {
-      new Notice("请先停止当前任务");
+    const targetTab = this.tabBySession(s.sessionId);
+    if (targetTab?.busy) {
+      new Notice("这个对话正在回复中，请先停止再删除");
       return;
     }
     const modal = new DeleteSessionModal(this.app, s.title || "未命名对话", (ok) => {
@@ -1810,7 +2076,6 @@ export class DoubaoView extends ItemView {
         if (wasActive) {
           this.sessionId = null;
           this.messages = [];
-          this.currentAssistant = null;
           this.configOptions = [];
           this.modeOptions = [];
           this.currentModeId = "";
@@ -1851,14 +2116,15 @@ export class DoubaoView extends ItemView {
   }
 
   private async startNewConversation(): Promise<void> {
-    if (this.busy) {
-      new Notice("请先停止当前任务");
-      return;
-    }
     try {
       await this.toggleDrawer(false);
       const current = this.currentTab();
-      if (current && current.messages.length === 0 && !(this.textareaEl?.value || "").trim()) {
+      if (
+        current &&
+        current.messages.length === 0 &&
+        !(this.textareaEl?.value || "").trim() &&
+        !(current.quotedText || "").trim()
+      ) {
         if (this.textareaEl) this.textareaEl.focus();
         return;
       }

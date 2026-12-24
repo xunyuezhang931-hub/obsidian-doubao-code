@@ -1,10 +1,13 @@
-import { Plugin, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { DEFAULT_SETTINGS, DoubaoCodeSettings } from "./settings";
+import { SelectionToolbar } from "./selectionToolbar";
 import { DoubaoSettingTab } from "./settingsTab";
 import { DoubaoView, VIEW_TYPE_DOUBAO } from "./view";
+import type { QuotePayload, QuoteQuickAction } from "./view";
 
 export default class DoubaoCodePlugin extends Plugin {
   settings: DoubaoCodeSettings = { ...DEFAULT_SETTINGS };
+  private selectionToolbar: SelectionToolbar | null = null;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -23,10 +26,15 @@ export default class DoubaoCodePlugin extends Plugin {
       },
     });
 
+    this.selectionToolbar = new SelectionToolbar(this);
+    this.selectionToolbar.register();
+
     this.addSettingTab(new DoubaoSettingTab(this.app, this));
   }
 
   onunload(): void {
+    this.selectionToolbar?.destroy();
+    this.selectionToolbar = null;
     this.app.workspace.detachLeavesOfType(VIEW_TYPE_DOUBAO);
   }
 
@@ -41,6 +49,29 @@ export default class DoubaoCodePlugin extends Plugin {
     if (!leaf) return;
     await leaf.setViewState({ type: VIEW_TYPE_DOUBAO, active: true });
     await workspace.revealLeaf(leaf);
+  }
+
+  /**
+   * Entry point for the floating selection toolbar: reveal the panel, then
+   * quote the selected text or run a quick action (explain / quiz) on it.
+   */
+  async handleSelectionAction(
+    action: "quote" | QuoteQuickAction,
+    payload: QuotePayload
+  ): Promise<void> {
+    try {
+      await this.activateView();
+      const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_DOUBAO)[0];
+      const view = leaf?.view as DoubaoView | undefined;
+      if (!view) return;
+      if (action === "quote") {
+        await view.addQuote(payload);
+      } else {
+        await view.applyQuoteAction(action, payload);
+      }
+    } catch (err) {
+      new Notice(`操作失败：${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   async loadSettings(): Promise<void> {

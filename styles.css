@@ -1181,3 +1181,242 @@ input.doubao-drawer-search:focus {
 .doubao-drawer-body::-webkit-scrollbar-thumb:hover {
   background: var(--db-blue-line);
 }
+/* ----------------------------------------------------------------- v0.4.0 parallel tabs + quote card */
+
+.doubao-conv-tab-busy {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-right: 1px;
+  border-radius: 50%;
+  background: var(--db-blue);
+  box-shadow: 0 0 0 2px var(--db-blue-ring);
+  animation: doubao-busy-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes doubao-busy-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.doubao-quote-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--db-blue-line);
+  border-radius: 12px;
+  background: var(--db-blue-soft);
+}
+
+.doubao-quote-bar.is-hidden {
+  display: none;
+}
+
+.doubao-quote-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.doubao-quote-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--db-blue);
+  color: #fff;
+}
+
+.doubao-quote-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.doubao-quote-source {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--db-blue);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+button.doubao-quote-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.doubao-quote-remove:hover {
+  background: var(--background-primary) !important;
+  color: var(--db-blue);
+}
+
+.doubao-quote-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.doubao-quote-preview {
+  padding-left: 8px;
+  border-left: 2px solid var(--db-blue);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.doubao-quote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button.doubao-quote-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--db-blue-line);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--db-blue);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+button.doubao-quote-action:hover {
+  background: var(--db-blue-soft);
+  border-color: var(--db-blue);
+}
+
+button.doubao-quote-action.is-primary {
+  background: var(--db-blue);
+  border-color: var(--db-blue);
+  color: #fff;
+}
+
+button.doubao-quote-action.is-primary:hover {
+  background: var(--db-blue-hover);
+}
+
+.doubao-quote-action-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.doubao-quote-action-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ----------------------------------------------------------------- v0.4.0 selection toolbar */
+
+.doubaodian-sel-toolbar {
+  position: fixed;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px 5px;
+  border: 1px solid var(--db-blue-line);
+  border-radius: 10px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.08);
+  font-family: var(--font-interface, inherit);
+  user-select: none;
+  animation: doubaodian-sel-in 0.12s ease-out;
+}
+
+@keyframes doubaodian-sel-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.doubaodian-sel-logo {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0 4px 0 2px;
+  background-image: var(--db-logo);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+button.doubaodian-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+button.doubaodian-sel-btn:hover {
+  background: var(--db-blue-soft);
+  color: var(--db-blue);
+}
+
+button.doubaodian-sel-btn.is-primary {
+  background: var(--db-blue);
+  color: #fff;
+}
+
+button.doubaodian-sel-btn.is-primary:hover {
+  background: var(--db-blue-hover);
+  color: #fff;
+}
+
+.doubaodian-sel-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.doubaodian-sel-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.doubaodian-sel-label {
+  white-space: nowrap;
+}
+
+body.theme-dark .doubaodian-sel-toolbar {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+}

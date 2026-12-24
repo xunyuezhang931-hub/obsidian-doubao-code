@@ -39,7 +39,7 @@
 
 ### 基本信息
 
-- 显示名：**Doubaodian**（Doubao + Obsidian 合词）；仓库名 `obsidian-doubao-code`，插件 id：`doubao-code`，版本 `0.3.1`（以最新 Release 的 `manifest.json` 为准）。
+- 显示名：**Doubaodian**（Doubao + Obsidian 合词）；仓库名 `obsidian-doubao-code`，插件 id：`doubao-code`，版本 `0.4.0`（以最新 Release 的 `manifest.json` 为准）。
 - 这是第三方连接器，把本机豆包 CLI 通过 ACP 接入 Obsidian；仓库名和插件 id 为兼容已有安装而保留。
 - 最低 Obsidian 版本：`1.5.0`；仅支持桌面版（`isDesktopOnly: true`）。
 - Release 资产固定为三个文件：`main.js`、`manifest.json`、`styles.css`。
@@ -109,6 +109,7 @@ ls -l main.js manifest.json styles.css
 
 - 让用户点左侧工具栏 ✨ 图标，或命令面板执行「打开 Doubaodian 面板」。
 - 成功标志：右侧出现标题为「Doubaodian」的面板；顶部状态显示「就绪」；标题栏下方有对话标签栏和 `+` 按钮；有输入框、模型下拉框（旁边可能带推理强度下拉框，取决于当前模型是否支持）和发送按钮。
+- v0.4.0 新增能力也属于验收项：点击 `+` 新开多个标签可同时运行（其他标签在思考时仍可切换、发送，标签上有蓝点表示运行中）；在任意 Markdown 笔记里用鼠标选中一段文字，会弹出 Doubaodian 专属小工具条（「引用 / 解释 / 出题」），点「引用」后右侧输入框上方出现带来源笔记名的引用卡片与「解释 / 出题 / 总结」按钮。
 - 可以发一句「只回复两个字：你好」做快速验证。思考型模型（尤其推理强度 xhigh）可能会先静默二十多秒再开始输出，请耐心等待，不要因为十几秒没动静就判断卡死；回合结束会由 CLI 的响应正常触发，插件已不再在几秒后自动取消。
 - 如果提示「未找到 CLI」：检查 `which doubao` 并在插件设置里填写路径。
 - 如果无法连接：确认 `doubao --version`、`doubao auth status --verify` 正常，再重启 Obsidian。
@@ -119,5 +120,5 @@ ls -l main.js manifest.json styles.css
 - 不向用户索要豆包账号、密码、验证码或任何令牌。
 - 不删除或改写用户的笔记；不清理其他插件目录；修改 `community-plugins.json` 前先备份。
 - 插件会把粘贴的截图保存在 `<vault>/.doubao-code/attachments/`，这是正常行为。
-- 插件会把已打开的对话标签页、每个标签关联的笔记路径和未发送草稿保存在插件目录的 `data.json` 里；如果 AI 需要读写该文件，先备份，不要清空用户已有设置。
+- 插件会把已打开的对话标签页、每个标签关联的笔记路径、未发送草稿和未发送的引用文本保存在插件目录的 `data.json` 里；如果 AI 需要读写该文件，先备份，不要清空用户已有设置。
 - 豆包 CLI 的每个会话会出现在豆包 App 对话列表里，CLI 目前无法关闭此行为；App 老对话只能只读查看，不能通过 ACP 续聊。
